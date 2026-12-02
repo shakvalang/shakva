@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, RwLock},
+};
 
 use indexmap::IndexMap;
 use thiserror::Error;
@@ -7,19 +10,19 @@ use crate::source_file::{BytePos, FileSpan, SourceFile, SourceFileId, Span};
 
 #[derive(Debug)]
 pub struct SourceMap {
-    files: IndexMap<PathBuf, SourceFile>,
+    inner: RwLock<SourceMapImpl>,
 }
 
 impl SourceMap {
     pub fn new() -> Self {
         Self {
-            files: IndexMap::new(),
+            inner: RwLock::new(SourceMapImpl::new()),
         }
     }
 
-    pub fn add(&mut self, path: &Path) -> SourceMapResult<SourceFileId> {
-        if let Some(src_file) = self.get_by_path(path) {
-            return Ok(src_file.id);
+    pub fn load(&self, path: &Path) -> SourceMapResult<Arc<SourceFile>> {
+        if let Some(src_file_ptr) = self.get_by_path(path) {
+            return Ok(src_file_ptr);
         }
 
         let text =
@@ -28,14 +31,49 @@ impl SourceMap {
                 source: err,
             })?;
 
-        self.register(path, text)
+        let mut inner = self.inner.write().expect("write lock available");
+        inner.register(path, text)
     }
 
-    pub fn get_by_id(&self, id: SourceFileId) -> Option<&SourceFile> {
+    pub fn get_by_id(&self, id: SourceFileId) -> Option<Arc<SourceFile>> {
+        let inner = self.inner.read().expect("read lock available");
+        inner.get_by_id(id).cloned()
+    }
+
+    pub fn get_by_pos(&self, pos: BytePos) -> Option<Arc<SourceFile>> {
+        let inner = self.inner.read().expect("read lock available");
+        inner.get_by_pos(pos).cloned()
+    }
+
+    pub fn get_by_path(&self, path: &Path) -> Option<Arc<SourceFile>> {
+        let inner = self.inner.read().expect("read lock available");
+        inner.get_by_path(path).cloned()
+    }
+
+    pub fn resolve_span(&self, span: Span) -> Option<(Arc<SourceFile>, FileSpan)> {
+        let file = self.get_by_pos(span.lo())?;
+        let local_span = file.local_span(span)?;
+        Some((file, local_span))
+    }
+}
+
+#[derive(Debug)]
+struct SourceMapImpl {
+    files: IndexMap<PathBuf, Arc<SourceFile>>,
+}
+
+impl SourceMapImpl {
+    fn new() -> Self {
+        Self {
+            files: IndexMap::new(),
+        }
+    }
+
+    fn get_by_id(&self, id: SourceFileId) -> Option<&Arc<SourceFile>> {
         self.files.get_index(id.to_usize()).map(|it| it.1)
     }
 
-    pub fn get_by_pos(&self, pos: BytePos) -> Option<&SourceFile> {
+    fn get_by_pos(&self, pos: BytePos) -> Option<&Arc<SourceFile>> {
         let n = self
             .files
             .as_slice()
@@ -46,16 +84,16 @@ impl SourceMap {
             .filter(|f| pos <= f.span.hi())
     }
 
-    pub fn get_by_path(&self, path: &Path) -> Option<&SourceFile> {
+    fn get_by_path(&self, path: &Path) -> Option<&Arc<SourceFile>> {
         self.files.get(path)
     }
 
-    pub fn resolve_span(&self, span: Span) -> Option<(&SourceFile, FileSpan)> {
-        let file = self.get_by_pos(span.lo())?;
-        Some((file, file.local_span(span)?))
-    }
+    fn register(&mut self, path: &Path, text: String) -> SourceMapResult<Arc<SourceFile>> {
+        if let Some(file) = self.get_by_path(path) {
+            // Somebody added file while we were waiting for a write lock
+            return Ok(Arc::clone(file));
+        }
 
-    fn register(&mut self, path: &Path, text: String) -> SourceMapResult<SourceFileId> {
         let lo = match self.files.last() {
             Some((_, last)) => u32::from(last.span.hi())
                 .checked_add(1)
@@ -70,9 +108,9 @@ impl SourceMap {
         let id = self.next_id();
         let span = Span::try_new(BytePos::from(lo), BytePos::from(hi))
             .expect("adding a checked file length preserves span order");
-        let file = SourceFile::new(id, path.to_path_buf(), text, span);
-        self.files.insert(path.to_path_buf(), file);
-        Ok(id)
+        let file = Arc::new(SourceFile::new(id, path.to_path_buf(), text, span));
+        self.files.insert(path.to_path_buf(), file.clone());
+        Ok(file)
     }
 
     fn next_id(&self) -> SourceFileId {
