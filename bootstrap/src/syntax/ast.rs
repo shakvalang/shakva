@@ -1,5 +1,5 @@
 use crate::{
-    source_file::{Span, Spanned},
+    source_file::{FileSpanned, Span},
     syntax::LitConstKind,
 };
 
@@ -18,11 +18,11 @@ pub struct Expr<'src> {
 pub enum ExprKind<'src> {
     Infix {
         lhs: Box<Expr<'src>>,
-        op: Spanned<InfixOp>,
+        op: FileSpanned<InfixOp>,
         rhs: Box<Expr<'src>>,
     },
     Prefix {
-        op: Spanned<PrefixOp>,
+        op: FileSpanned<PrefixOp>,
         rhs: Box<Expr<'src>>,
     },
     Paren {
@@ -35,50 +35,50 @@ pub enum ExprKind<'src> {
         args: Vec<Expr<'src>>,
     },
     If {
-        if_branch: Spanned<IfBranch<'src>>,
-        elif_branches: Vec<Spanned<ElifBranch<'src>>>,
-        else_branch: Option<Spanned<ElseBranch<'src>>>,
+        if_branch: FileSpanned<IfBranch<'src>>,
+        elif_branches: Vec<FileSpanned<ElifBranch<'src>>>,
+        else_branch: Option<FileSpanned<ElseBranch<'src>>>,
     },
     Lambda {
-        params: Vec<Spanned<&'src str>>,
-        body: Spanned<Body<'src>>,
+        params: Vec<FileSpanned<&'src str>>,
+        body: FileSpanned<Body<'src>>,
     },
     Match {
         scrutinee: Box<Expr<'src>>,
-        arms: Vec<Spanned<MatchArm<'src>>>,
+        arms: Vec<FileSpanned<MatchArm<'src>>>,
     },
     For {
-        pat: Spanned<Pattern<'src>>,
+        pat: FileSpanned<Pattern<'src>>,
         iterable: Box<Expr<'src>>,
         guard: Option<Box<Expr<'src>>>,
-        body: Spanned<Body<'src>>,
+        body: FileSpanned<Body<'src>>,
     },
     While {
         cond: Box<Expr<'src>>,
-        body: Spanned<Body<'src>>,
+        body: FileSpanned<Body<'src>>,
     },
     DoWhile {
-        body: Spanned<Body<'src>>,
+        body: FileSpanned<Body<'src>>,
         cond: Box<Expr<'src>>,
     },
     Loop {
-        body: Spanned<Body<'src>>,
+        body: FileSpanned<Body<'src>>,
     },
     Break {
         expr: Option<Box<Expr<'src>>>,
     },
     Continue,
     Try {
-        try_block: Spanned<Body<'src>>,
-        catch_blocks: Vec<Spanned<CatchBlock<'src>>>,
-        finally_block: Option<Spanned<Body<'src>>>,
+        try_block: FileSpanned<Body<'src>>,
+        catch_blocks: Vec<FileSpanned<CatchBlock<'src>>>,
+        finally_block: Option<FileSpanned<Body<'src>>>,
     },
     Throw {
         expr: Box<Expr<'src>>,
     },
     Compare {
         first: Box<Expr<'src>>,
-        rest: Vec<(Spanned<CompareOp>, Expr<'src>)>,
+        rest: Vec<(FileSpanned<CompareOp>, Expr<'src>)>,
     },
     Return {
         expr: Option<Box<Expr<'src>>>,
@@ -89,18 +89,18 @@ pub enum ExprKind<'src> {
 #[derive(Debug)]
 pub struct IfBranch<'src> {
     pub cond: Box<Expr<'src>>,
-    pub body: Spanned<Body<'src>>,
+    pub body: FileSpanned<Body<'src>>,
 }
 
 #[derive(Debug)]
 pub struct ElifBranch<'src> {
     pub cond: Expr<'src>,
-    pub body: Spanned<Body<'src>>,
+    pub body: FileSpanned<Body<'src>>,
 }
 
 #[derive(Debug)]
 pub struct ElseBranch<'src> {
-    pub body: Spanned<Body<'src>>,
+    pub body: FileSpanned<Body<'src>>,
 }
 
 #[derive(Debug)]
@@ -110,24 +110,24 @@ pub struct Body<'src> {
 
 #[derive(Debug)]
 pub struct MatchArm<'src> {
-    pub pat: Spanned<Pattern<'src>>,
+    pub pat: FileSpanned<Pattern<'src>>,
     pub guard: Option<Expr<'src>>,
-    pub body: Spanned<Body<'src>>,
+    pub body: FileSpanned<Body<'src>>,
 }
 
 #[derive(Debug)]
 pub enum Pattern<'src> {
-    Ident(Spanned<&'src str>),
+    Ident(FileSpanned<&'src str>),
     LitConst {
-        op: Option<Spanned<PrefixOp>>,
-        data: Spanned<LitConstData<'src>>,
+        op: Option<FileSpanned<PrefixOp>>,
+        data: FileSpanned<LitConstData<'src>>,
     },
 }
 
 #[derive(Debug)]
 pub struct CatchBlock<'src> {
-    pub pat: Spanned<Pattern<'src>>,
-    pub body: Spanned<Body<'src>>,
+    pub pat: FileSpanned<Pattern<'src>>,
+    pub body: FileSpanned<Body<'src>>,
 }
 
 #[derive(Debug)]

@@ -1,29 +1,25 @@
-use std::{
-    ops::Range,
-    path::{Path, PathBuf},
-    sync::{Arc, RwLock},
-};
+use std::path::{Path, PathBuf};
 
 use indexmap::IndexMap;
 use thiserror::Error;
 
-use crate::source_file::{BytePos, SourceFile, SourceFileId, Span};
+use crate::source_file::{BytePos, FileSpan, SourceFile, SourceFileId, Span};
 
 #[derive(Debug)]
 pub struct SourceMap {
-    inner: RwLock<SourceMapImpl>,
+    files: IndexMap<PathBuf, SourceFile>,
 }
 
 impl SourceMap {
     pub fn new() -> Self {
-        let src_map_impl = SourceMapImpl::new();
-        let inner = RwLock::new(src_map_impl);
-        Self { inner }
+        Self {
+            files: IndexMap::new(),
+        }
     }
 
-    pub fn add(&self, path: &Path) -> SourceMapResult<Arc<SourceFile>> {
-        if let Some(src_file_ptr) = self.get_by_path(path) {
-            return Ok(src_file_ptr);
+    pub fn add(&mut self, path: &Path) -> SourceMapResult<SourceFileId> {
+        if let Some(src_file) = self.get_by_path(path) {
+            return Ok(src_file.id);
         }
 
         let text =
@@ -32,93 +28,59 @@ impl SourceMap {
                 source: err,
             })?;
 
-        Ok(self.register(path, text))
+        self.register(path, text)
     }
 
-    pub fn get_by_pos(&self, pos: BytePos) -> Option<Arc<SourceFile>> {
-        let inner = self.inner.read().expect("unable to acquire read lock");
-        let n = inner
+    pub fn get_by_id(&self, id: SourceFileId) -> Option<&SourceFile> {
+        self.files.get_index(id.to_usize()).map(|it| it.1)
+    }
+
+    pub fn get_by_pos(&self, pos: BytePos) -> Option<&SourceFile> {
+        let n = self
             .files
             .as_slice()
-            .partition_point(|_, f| f.span.lo <= pos);
-        inner
-            .files
+            .partition_point(|_, f| f.span.lo() <= pos);
+        self.files
             .get_index(n.checked_sub(1)?)
             .map(|(_, f)| f)
-            .filter(|f| pos <= f.span.hi)
-            .cloned()
+            .filter(|f| pos <= f.span.hi())
     }
 
-    pub fn get_by_path(&self, path: &Path) -> Option<Arc<SourceFile>> {
-        let inner = self.inner.read().expect("unable to acquire read lock");
-        inner.files.get(path).cloned()
+    pub fn get_by_path(&self, path: &Path) -> Option<&SourceFile> {
+        self.files.get(path)
     }
 
-    pub fn resolve_span(&self, span: Span) -> Option<(Arc<SourceFile>, Range<usize>)> {
-        let inner = self.inner.read().expect("unable to acquire read lock");
-        let n = inner
-            .files
-            .as_slice()
-            .partition_point(|_, f| f.span.lo <= span.lo);
-        let (_, file) = inner.files.get_index(n.checked_sub(1)?)?;
-
-        if span.lo > span.hi || span.hi > file.span.hi {
-            return None;
-        }
-
-        let base = file.span.lo;
-        let lo = usize::from(span.lo - base);
-        let hi = usize::from(span.hi - base);
-        Some((file.clone(), lo..hi))
+    pub fn resolve_span(&self, span: Span) -> Option<(&SourceFile, FileSpan)> {
+        let file = self.get_by_pos(span.lo())?;
+        Some((file, file.local_span(span)?))
     }
 
-    fn register(&self, path: &Path, text: String) -> Arc<SourceFile> {
-        let mut inner = self.inner.write().expect("unable to acquire write lock");
-        if let Some(src_file_ptr) = inner.files.get(path).cloned() {
-            // Somebody added file while we were waiting for write lock
-            return src_file_ptr;
-        }
+    fn register(&mut self, path: &Path, text: String) -> SourceMapResult<SourceFileId> {
+        let lo = match self.files.last() {
+            Some((_, last)) => u32::from(last.span.hi())
+                .checked_add(1)
+                .ok_or(SourceMapError::AddressSpaceExhausted)?,
+            None => 0,
+        };
+        let len = u32::try_from(text.len()).map_err(|_| SourceMapError::AddressSpaceExhausted)?;
+        let hi = lo
+            .checked_add(len)
+            .ok_or(SourceMapError::AddressSpaceExhausted)?;
 
-        let id = inner.next_id();
-        let span = Span::new(inner.bytes_len, inner.bytes_len + text.len().into());
-        inner.bytes_len = span.hi + BytePos::from(1u32);
+        let id = self.next_id();
+        let span = Span::try_new(BytePos::from(lo), BytePos::from(hi))
+            .expect("adding a checked file length preserves span order");
+        let file = SourceFile::new(id, path.to_path_buf(), text, span);
+        self.files.insert(path.to_path_buf(), file);
+        Ok(id)
+    }
 
-        let src_file_ptr = Arc::new(SourceFile::new(id, path.to_path_buf(), text, span));
-
-        inner
-            .files
-            .insert_full(src_file_ptr.path.clone(), src_file_ptr.clone());
-
-        src_file_ptr
+    fn next_id(&self) -> SourceFileId {
+        SourceFileId::from_usize(self.files.len())
     }
 }
 
 impl Default for SourceMap {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-#[derive(Debug)]
-struct SourceMapImpl {
-    files: IndexMap<PathBuf, Arc<SourceFile>>,
-    bytes_len: BytePos,
-}
-
-impl SourceMapImpl {
-    fn new() -> Self {
-        Self {
-            files: IndexMap::new(),
-            bytes_len: 0u32.into(),
-        }
-    }
-
-    fn next_id(&self) -> SourceFileId {
-        SourceFileId::from(self.files.len())
-    }
-}
-
-impl Default for SourceMapImpl {
     fn default() -> Self {
         Self::new()
     }
@@ -133,4 +95,16 @@ pub enum SourceMapError {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("address space exhausted")]
+    AddressSpaceExhausted,
+}
+
+impl SourceFileId {
+    fn from_usize(value: usize) -> Self {
+        Self(value as u32)
+    }
+
+    fn to_usize(self) -> usize {
+        self.0 as usize
+    }
 }

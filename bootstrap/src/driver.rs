@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use clap::Parser;
 
+use crate::ci::{Config, run_ci};
+
 #[derive(Debug, Parser)]
 pub struct Args {
     // Input source file.
@@ -11,10 +13,6 @@ pub struct Args {
 pub fn run(args: Args) {
     let Args { input } = args;
 
-    let text = std::fs::read_to_string(
-        input
-            .canonicalize()
-            .expect("unable to canonicalize input path"),
-    )
-    .expect("unable to read file");
+    let cfg = Config {};
+    run_ci(cfg, |ci| {});
 }

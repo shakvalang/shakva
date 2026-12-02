@@ -16,6 +16,9 @@ pub struct SourceFile {
     pub span: Span,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SourceFileId(u32);
+
 impl SourceFile {
     pub fn new(id: SourceFileId, path: PathBuf, text: String, span: Span) -> Self {
         Self {
@@ -25,19 +28,27 @@ impl SourceFile {
             span,
         }
     }
-}
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct SourceFileId(u32);
+    pub fn global_span(&self, local: FileSpan) -> Option<Span> {
+        let base = u32::from(self.span.lo());
+        let lo = u32::from(local.lo());
+        let hi = u32::from(local.hi());
 
-impl From<u32> for SourceFileId {
-    fn from(value: u32) -> Self {
-        SourceFileId(value)
+        if hi > u32::from(self.span.hi()) - base {
+            return None;
+        }
+
+        Span::try_new(BytePos::from(base + lo), BytePos::from(base + hi))
     }
-}
 
-impl From<usize> for SourceFileId {
-    fn from(value: usize) -> Self {
-        SourceFileId(value as u32)
+    pub fn local_span(&self, global: Span) -> Option<FileSpan> {
+        if !self.span.contains(global) {
+            return None;
+        }
+
+        let base = u32::from(self.span.lo());
+        let lo = FileBytePos::from(u32::from(global.lo()) - base);
+        let hi = FileBytePos::from(u32::from(global.hi()) - base);
+        FileSpan::try_new(lo, hi)
     }
 }

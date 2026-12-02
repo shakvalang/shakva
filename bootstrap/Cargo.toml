@@ -6,4 +6,5 @@ edition = "2024"
 [dependencies]
 clap = { workspace = true, features = ["derive"] }
 indexmap = { workspace = true }
+memchr = { workspace = true }
 thiserror = { workspace = true }

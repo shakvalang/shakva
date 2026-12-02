@@ -1,29 +1,19 @@
 use crate::{
-    source_file::{Span, Spanned},
+    source_file::{FileSpanned, Span},
     syntax::*,
 };
 
-pub fn parse_file(input: &str) -> ParseFileResult<'_> {
-    let mut lexer = Lexer::new(input);
+pub fn parse_file<'src>(src: &'src str) -> ShakvaFile<'src> {
+    let mut lexer = Lexer::new(src);
     let cur_tok = lexer.next_token();
-    let mut parser = Parser {
-        lexer,
-        errors: vec![],
-        cur_tok,
-    };
+    let mut parser = Parser { lexer, cur_tok };
 
-    let file = parser.parse_file();
-
-    ParseFileResult {
-        file,
-        errors: parser.errors,
-    }
+    parser.parse_file()
 }
 
 #[derive(Debug)]
 struct Parser<'src> {
     lexer: Lexer<'src>,
-    errors: Vec<ParseError>,
     cur_tok: Token,
 }
 
@@ -40,7 +30,6 @@ impl<'src> Parser<'src> {
                 continue;
             }
 
-            self.expected_expr_sep();
             break;
         }
 
@@ -62,14 +51,14 @@ impl<'src> Parser<'src> {
             self.bump();
 
             let rhs = self.parse_expr(rbp);
-            let span = lhs.span.lo..rhs.span.hi;
+            let span = lhs.span.lo()..rhs.span.hi();
             lhs = Expr {
                 kind: ExprKind::Infix {
                     lhs: Box::new(lhs),
                     op,
                     rhs: Box::new(rhs),
                 },
-                span: Span::new(span.start, span.end),
+                span: Span::try_new(span.start, span.end).unwrap(),
             };
         }
 
@@ -82,7 +71,7 @@ impl<'src> Parser<'src> {
         todo!()
     }
 
-    fn parse_infix_op(&mut self) -> Spanned<InfixOp> {
+    fn parse_infix_op(&mut self) -> FileSpanned<InfixOp> {
         todo!()
     }
 
@@ -101,27 +90,4 @@ impl<'src> Parser<'src> {
     fn peek(&self) -> &Token {
         &self.cur_tok
     }
-
-    fn expected_expr_sep(&mut self) {
-        self.errors.push(ParseError::ExpectedExprSep {
-            actual: self.cur_tok,
-        });
-    }
-}
-
-#[derive(Debug)]
-pub struct ParseFileResult<'src> {
-    pub file: ShakvaFile<'src>,
-    pub errors: Vec<ParseError>,
-}
-
-#[derive(Debug)]
-pub enum ParseError {
-    ExpectedExprSep {
-        actual: Token,
-    },
-    UnexpectedToken {
-        expected: Vec<TokenKind>,
-        actual: Token,
-    },
 }

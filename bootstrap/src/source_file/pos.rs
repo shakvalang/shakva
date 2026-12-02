@@ -11,12 +11,6 @@ macro_rules! impl_pos {
             $(#[$attr])*
             $vis struct $ident($inner_vis $inner_ty);
 
-            impl From<usize> for $ident {
-                fn from(value: usize) -> Self {
-                    Self(value as $inner_ty)
-                }
-            }
-
             impl From<u32> for $ident {
                 fn from(value: u32) -> Self {
                     Self(value as $inner_ty)
@@ -67,7 +61,12 @@ macro_rules! impl_pos {
 }
 
 impl_pos! {
-    /// A byte offset.
+    /// Byte position from the start of the source map.
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
     pub struct BytePos(u32);
+
+    /// Byte position from the start of the file.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+    pub struct FileBytePos(u32);
+
 }
