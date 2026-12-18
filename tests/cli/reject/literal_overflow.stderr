@@ -1,0 +1,6 @@
+error: integer literal exceeds the stage0 signed 64-bit limit
+  ┌─ literal_overflow.shk:2:9
+  │
+2 │ println(9223372036854775808)
+  │         ^^^^^^^^^^^^^^^^^^^
+

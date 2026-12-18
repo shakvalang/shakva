@@ -1,0 +1,8 @@
+error: duplicate binding in this scope
+  ┌─ duplicate_binding.shk:1:9
+  │
+1 │ x := 1; x := 2
+  │ -       ^
+  │ │        
+  │ first declared here
+

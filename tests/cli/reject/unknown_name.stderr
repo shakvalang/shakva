@@ -1,0 +1,6 @@
+error: unknown name `missing`
+  ┌─ unknown_name.shk:1:9
+  │
+1 │ println(missing)
+  │         ^^^^^^^
+

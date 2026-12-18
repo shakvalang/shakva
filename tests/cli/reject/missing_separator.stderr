@@ -1,0 +1,6 @@
+error: expected a newline or `;`
+  ┌─ missing_separator.shk:1:12
+  │
+1 │ println(1) println(2)
+  │            ^^^^^^^
+

@@ -1,0 +1,6 @@
+error: unknown name `x`
+  ┌─ out_of_scope.shk:2:9
+  │
+2 │ println(x)
+  │         ^
+
