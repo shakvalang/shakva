@@ -1,0 +1,33 @@
+README.md
+  s_721d1e4f2fa6b7::t_b45c7e091f7df5 3
+AGENTS.md
+  s_721d1e4f2fa6b7::t_b45c7e091f7df5 15
+docs/adr/0003-shared-source-files.md
+  s_721d1e4f2fa6b7::t_b45c7e091f7df5 1-17
+docs/adr/0004-global-spans.md
+  s_721d1e4f2fa6b7::t_b45c7e091f7df5 1-12,14-17
+  s_721d1e4f2fa6b7::t_8e787c62800db5 13
+docs/adr/0002-stage0-c.md
+  s_721d1e4f2fa6b7::t_b45c7e091f7df5 1-16
+  s_721d1e4f2fa6b7::t_8e787c62800db5 17
+docs/adr/0001-stage0-rust.md
+  s_721d1e4f2fa6b7::t_b45c7e091f7df5 1-17
+docs/adr/README.md
+  s_721d1e4f2fa6b7::t_b45c7e091f7df5 1-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8f84671bd14311242deb442d1b208ba34920afff",
+  "prompts": {},
+  "sessions": {
+    "s_721d1e4f2fa6b7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a289b4-d1d7-7803-83ac-c78b485c71fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
