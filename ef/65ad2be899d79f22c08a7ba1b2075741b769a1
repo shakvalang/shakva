@@ -1,0 +1,23 @@
+.codex/config.toml
+  s_1f895f98e2798e::t_7c5ff2d0dbfa10 1-4
+.codegraph/.gitignore
+  s_1f895f98e2798e::t_6a324db8de7174 1-5
+AGENTS.md
+  s_1f895f98e2798e::t_e79d41200b36cd 18-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ef65ad2be899d79f22c08a7ba1b2075741b769a1",
+  "prompts": {},
+  "sessions": {
+    "s_1f895f98e2798e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a289c8-bfbf-7863-9a83-54cf47f3172e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
