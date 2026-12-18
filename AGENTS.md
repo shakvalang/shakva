@@ -13,6 +13,7 @@ The long-term goal is self-hosting. The planned compiler target is bytecode for 
 
 See the [bootstrap plan](docs/bootstrap.md) for the path to a self-hosted compiler and the checks for each milestone.
 Follow the [project conventions](docs/conventions.md) when writing code and tests. Use the rule IDs in reviews.
+Use the [CLI test framework](tests/README.md) for user-visible compiler behavior ([D5](docs/adr/0005-cli-tests.md)). Run `cargo build` and `python3 tests/run.py` separately from `cargo test --workspace`. Review changes to expected diagnostics, including source locations and labels.
 Consult the [architecture decision records](docs/adr/README.md) when changing compiler architecture. Follow the registry instructions to record new decisions.
 
 ## Code navigation

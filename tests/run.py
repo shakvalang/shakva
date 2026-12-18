@@ -61,6 +61,13 @@ def check(compiler, source):
     return errors
 
 
+def discover():
+    yield from sorted((TESTS / "cli").rglob("*.shk"))
+    # Only examples with expected output opt into the suite.
+    for expected in sorted((TESTS.parent / "examples").glob("*.stdout")):
+        yield expected.with_suffix(".shk")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compiler", type=Path, default=DEFAULT_COMPILER)
@@ -69,7 +76,7 @@ def main():
     compiler = args.compiler.resolve()
     if not compiler.is_file():
         parser.error(f"{compiler} not found. Run cargo build or pass --compiler")
-    cases = args.files or sorted((TESTS / "cli").rglob("*.shk"))
+    cases = args.files or list(discover())
     if not cases:
         parser.error("no CLI tests found")
 
