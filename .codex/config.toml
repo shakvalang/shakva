@@ -1,0 +1,4 @@
+[mcp_servers.codegraph]
+command = "npx"
+args = ["--yes", "@colbymchenry/codegraph@1.6.7", "serve", "--mcp", "--no-telemetry"]
+startup_timeout_sec = 60

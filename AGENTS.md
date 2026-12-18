@@ -15,6 +15,13 @@ See the [bootstrap plan](docs/bootstrap.md) for the path to a self-hosted compil
 Follow the [project conventions](docs/conventions.md) when writing code and tests. Use the rule IDs in reviews.
 Consult the [architecture decision records](docs/adr/README.md) when changing compiler architecture. Follow the registry instructions to record new decisions.
 
+## Code navigation
+
+Codex starts CodeGraph through `npx` in trusted checkouts. To build the local
+index in a fresh checkout, run `CODEGRAPH_TELEMETRY=0 npx --yes @colbymchenry/codegraph@1.6.7 init -y`
+from the repository root. Use `codegraph_explore` for Rust definitions and
+references. Search Shakva sources and the grammar directly.
+
 ## Language design
 
 Read [The Zen of Shakva](docs/zen.md) before proposing a language change. It records the project's design principles.
