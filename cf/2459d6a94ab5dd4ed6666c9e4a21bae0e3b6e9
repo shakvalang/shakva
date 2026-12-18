@@ -1,0 +1,33 @@
+AGENTS.md
+  s_b487c1788f406a::t_566b53670fe227 15
+docs/conventions.md
+  s_b487c1788f406a::t_5cd72598367c1b 24,34
+  s_577becf7ad4448::t_4abdf0c936faf1 5,13,16-18,25,27,29-31
+  s_b487c1788f406a::t_566b53670fe227 1-4,6-12,14-15,19-23,26,28,32-33
+bootstrap/src/source_file/source_map.rs
+  s_577becf7ad4448::t_4abdf0c936faf1 11-12,36,41,46,51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf2459d6a94ab5dd4ed6666c9e4a21bae0e3b6e9",
+  "prompts": {},
+  "sessions": {
+    "s_577becf7ad4448": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a289c5-2f4e-7313-b898-2fd86221a7a7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    },
+    "s_b487c1788f406a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a289bb-2e3f-7612-a937-340a9d74f58c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
