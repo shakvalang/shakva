@@ -8,6 +8,8 @@ use thiserror::Error;
 
 use crate::source_file::{BytePos, FileSpan, SourceFile, SourceFileId, Span};
 
+const LOCK_INVARIANT: &str = "source map writers must never panic while holding the lock";
+
 #[derive(Debug)]
 pub struct SourceMap {
     inner: RwLock<SourceMapImpl>,
@@ -31,22 +33,22 @@ impl SourceMap {
                 source: err,
             })?;
 
-        let mut inner = self.inner.write().expect("write lock available");
+        let mut inner = self.inner.write().expect(LOCK_INVARIANT);
         inner.register(path, text)
     }
 
     pub fn get_by_id(&self, id: SourceFileId) -> Option<Arc<SourceFile>> {
-        let inner = self.inner.read().expect("read lock available");
+        let inner = self.inner.read().expect(LOCK_INVARIANT);
         inner.get_by_id(id).cloned()
     }
 
     pub fn get_by_pos(&self, pos: BytePos) -> Option<Arc<SourceFile>> {
-        let inner = self.inner.read().expect("read lock available");
+        let inner = self.inner.read().expect(LOCK_INVARIANT);
         inner.get_by_pos(pos).cloned()
     }
 
     pub fn get_by_path(&self, path: &Path) -> Option<Arc<SourceFile>> {
-        let inner = self.inner.read().expect("read lock available");
+        let inner = self.inner.read().expect(LOCK_INVARIANT);
         inner.get_by_path(path).cloned()
     }
 
