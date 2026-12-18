@@ -40,7 +40,7 @@ assign_op = "="
           | "**="
           | "//=" .
 
-bind = IDENT ":=" expr .
+bind = [ "mut" ] IDENT ":=" expr .
 
 (* or, and, additive and multiplicative operators associate left. Comparisons chain. *)
 or_expr      = and_expr { "or" and_expr } .
