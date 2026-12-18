@@ -3,7 +3,7 @@
 | Number | Decision | Status |
 | --- | --- | --- |
 | 0001 | [Write stage0 in Rust](0001-stage0-rust.md) | accepted |
-| 0002 | [Compile Shakva to C in stage0](0002-stage0-c.md) | proposed |
+| 0002 | [Compile Shakva to C in stage0](0002-stage0-c.md) | accepted |
 | 0003 | [Share source files across concurrent readers](0003-shared-source-files.md) | accepted |
 | 0004 | [Use global byte positions in tokens and syntax trees](0004-global-spans.md) | accepted |
 

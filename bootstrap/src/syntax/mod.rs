@@ -4,6 +4,6 @@ mod parse;
 mod token;
 
 pub use ast::*;
-pub use lexer::*;
-pub use parse::*;
+pub(crate) use lexer::*;
+pub(crate) use parse::*;
 pub use token::*;

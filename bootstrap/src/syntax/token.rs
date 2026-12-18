@@ -42,6 +42,8 @@ pub enum TokenKind {
     InKw,
     /// `match`.
     MatchKw,
+    /// `mut`.
+    MutKw,
     /// `not`.
     NotKw,
     /// `or`.

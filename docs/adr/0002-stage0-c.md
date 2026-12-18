@@ -2,7 +2,7 @@
 
 Date: 2026-11-25
 
-Status: proposed
+Status: accepted
 
 ## Context
 
@@ -14,4 +14,4 @@ Have stage0 emit C and invoke a system C compiler to build the executable. Keep 
 
 ## Consequences
 
-The first programs can run before Sylva exists. Building them requires a C toolchain. If Shakva specifies an argument evaluation order, the generator must enforce it explicitly in C.
+The first programs can run before Sylva exists. Building them requires a C toolchain. The generator must enforce Shakva’s [evaluation order](../semantics.md#evaluation-order) explicitly in C.

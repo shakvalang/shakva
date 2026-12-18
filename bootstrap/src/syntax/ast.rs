@@ -17,6 +17,16 @@ pub struct Expr {
 
 #[derive(Debug)]
 pub enum ExprKind {
+    Bind {
+        name: Spanned<Symbol>,
+        mutability: Mutability,
+        init: Box<Expr>,
+    },
+    Assign {
+        name: Spanned<Symbol>,
+        op: AssignOp,
+        rhs: Box<Expr>,
+    },
     Infix {
         lhs: Box<Expr>,
         op: Spanned<InfixOp>,
@@ -199,4 +209,18 @@ pub enum CompareOp {
     Lt,
     Le,
     Error,
+}
+
+/// Whether a binding permits reassignment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mutability {
+    Immutable,
+    Mutable,
+}
+
+/// Assignment forms supported by stage0.
+#[derive(Debug, Clone, Copy)]
+pub enum AssignOp {
+    Set,
+    Add,
 }

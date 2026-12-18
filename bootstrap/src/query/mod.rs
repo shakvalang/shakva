@@ -1,5 +1,5 @@
 mod analyze;
 mod codegen;
 
-pub use analyze::*;
-pub use codegen::*;
+pub(crate) use analyze::*;
+pub(crate) use codegen::*;

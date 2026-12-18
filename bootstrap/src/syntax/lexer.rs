@@ -1,102 +1,123 @@
-use std::str::Chars;
-
 use crate::{
-    source_file::BytePos,
-    syntax::{Token, TokenKind},
+    source_file::{BytePos, Span},
+    symbol::SymbolInterner,
+    syntax::{Base, LitConstKind, Token, TokenKind},
 };
 use TokenKind::*;
-use memchr::memchr;
 
-#[derive(Debug)]
-pub struct Lexer<'src> {
-    char_cursor: Cursor<'src>,
+pub(crate) struct Lexer<'a> {
+    rest: &'a str,
+    pos: BytePos,
+    syms: &'a SymbolInterner,
 }
 
-impl<'src> Lexer<'src> {
-    pub fn new(input: &'src str, start: BytePos) -> Self {
-        let char_cursor = Cursor::new(input);
-        Self { char_cursor }
-    }
-
-    pub fn next_token(&mut self) -> Token {
-        todo!()
-    }
-}
-
-/// Peekable iterator over a char sequence.
-///
-/// Next characters can be peeked via `first` method,
-/// and position can be shifted forward via `bump` method.
-#[derive(Debug)]
-struct Cursor<'src> {
-    len_remaining: usize,
-    /// Iterator over chars. Slightly faster than a &str.
-    chars: Chars<'src>,
-}
-
-impl<'src> Cursor<'src> {
-    fn new(input: &'src str) -> Self {
+impl<'a> Lexer<'a> {
+    pub(crate) fn new(input: &'a str, start: BytePos, syms: &'a SymbolInterner) -> Self {
         Self {
-            chars: input.chars(),
-            len_remaining: input.len(),
+            rest: input,
+            pos: start,
+            syms,
         }
     }
 
-    fn as_str(&self) -> &'src str {
-        self.chars.as_str()
+    fn take(&mut self, len: usize) -> &'a str {
+        let (prefix, rest) = self.rest.split_at(len);
+        self.rest = rest;
+        // SourceMap checked the entire file fits the global address space.
+        self.pos += BytePos::from(len as u32);
+        prefix
     }
 
-    /// Peeks the next symbol from the input stream without consuming it.
-    /// If requested position doesn't exist, `EOF_CHAR` is returned.
-    /// However, getting `EOF_CHAR` doesn't always mean actual end of file,
-    /// it should be checked with `is_at_eof` method.
-    fn first(&self) -> char {
-        // `.next()` optimizes better than `.nth(0)`
-        self.chars.clone().next().unwrap_or(EOF_CHAR)
-    }
-
-    /// Peeks the second symbol from the input stream without consuming it.
-    fn second(&self) -> char {
-        // `.next()` optimizes better than `.nth(1)`
-        let mut iter = self.chars.clone();
-        iter.next();
-        iter.next().unwrap_or(EOF_CHAR)
-    }
-
-    /// Moves to the next character.
-    fn bump(&mut self) -> Option<char> {
-        self.chars.next()
-    }
-
-    /// Eats symbols while predicate returns true or until the end of file is
-    /// reached.
-    fn eat_while(&mut self, predicate: impl Fn(char) -> bool) {
-        while predicate(self.first()) && !self.is_at_eof() {
-            self.bump();
+    pub(crate) fn next_token(&mut self) -> Token {
+        let spaces = self.rest.len() - self.rest.trim_start().len();
+        let line_break_before = self.take(spaces).contains(['\n', '\r']);
+        let start = self.pos;
+        let (kind, len) = match self.rest.chars().next() {
+            None => (Eof, 0),
+            Some(c) if c == '_' || c.is_alphabetic() => {
+                let len = self
+                    .rest
+                    .find(|c: char| c != '_' && !c.is_alphanumeric())
+                    .unwrap_or(self.rest.len());
+                let kind = match &self.rest[..len] {
+                    "mut" => MutKw,
+                    "while" => WhileKw,
+                    "if" => IfKw,
+                    "else" => ElseKw,
+                    "elif" => ElifKw,
+                    "true" => TrueKw,
+                    "false" => FalseKw,
+                    "for" => ForKw,
+                    "in" => InKw,
+                    "loop" => LoopKw,
+                    "do" => DoKw,
+                    "return" => ReturnKw,
+                    "break" => BreakKw,
+                    "continue" => ContinueKw,
+                    "match" => MatchKw,
+                    "try" => TryKw,
+                    "catch" => CatchKw,
+                    "finally" => FinallyKw,
+                    "throw" => ThrowKw,
+                    "and" => AndKw,
+                    "or" => OrKw,
+                    "not" => NotKw,
+                    "ref" => RefKw,
+                    _ => Ident,
+                };
+                (kind, len)
+            }
+            Some('0'..='9') => (
+                Literal(LitConstKind::Int { base: Base::Dec }),
+                self.rest.bytes().take_while(u8::is_ascii_digit).count(),
+            ),
+            Some(':') if self.rest.starts_with(":=") => (Bind, 2),
+            Some('+') if self.rest.starts_with("+=") => (PlusEq, 2),
+            Some(c) => (
+                match c {
+                    '+' => Plus,
+                    '<' => Lt,
+                    '=' => Rebind,
+                    ';' => Semi,
+                    '(' => LParen,
+                    ')' => RParen,
+                    '{' => LBrace,
+                    '}' => RBrace,
+                    ',' => Comma,
+                    _ => Unknown,
+                },
+                c.len_utf8(),
+            ),
+        };
+        let text = self.take(len);
+        Token {
+            kind,
+            sym: self.syms.intern(text),
+            span: Span::try_new(start, self.pos).expect("lexer advances monotonically"),
+            line_break_before,
         }
-    }
-
-    fn eat_until(&mut self, byte: u8) {
-        self.chars = match memchr(byte, self.as_str().as_bytes()) {
-            Some(index) => self.as_str()[index..].chars(),
-            None => "".chars(),
-        }
-    }
-
-    /// Returns amount of already bumped symbols.
-    fn bumped_len(&self) -> u32 {
-        (self.len_remaining - self.chars.as_str().len()) as u32
-    }
-
-    /// Resets the number of bytes consumed to 0.
-    fn reset_len_remaining(&mut self) {
-        self.len_remaining = self.chars.as_str().len();
-    }
-
-    /// Checks if there is nothing more to consume.
-    fn is_at_eof(&self) -> bool {
-        self.chars.as_str().is_empty()
     }
 }
 
-const EOF_CHAR: char = '\0';
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn token_spans_count_utf8_bytes_from_the_file_start() {
+        // arrange
+        let syms = SymbolInterner::new();
+        let mut lexer = Lexer::new("я\n+=", BytePos::from(7), &syms);
+
+        // act
+        let name = lexer.next_token();
+        let op = lexer.next_token();
+        let end = lexer.next_token();
+
+        // assert
+        assert_eq!(name.span, Span::try_new(7.into(), 9.into()).unwrap());
+        assert_eq!(op.span, Span::try_new(10.into(), 12.into()).unwrap());
+        assert!(op.line_break_before);
+        assert_eq!(end.span, Span::empty(12.into()));
+    }
+}

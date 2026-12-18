@@ -6,5 +6,5 @@ members = ["bootstrap"]
 clap = { version = "4" }
 codespan-reporting = { version = "0.13" }
 indexmap = { version = "2" }
-memchr = { version = "2" }
+tempfile = "3"
 thiserror = { version = "2" }
