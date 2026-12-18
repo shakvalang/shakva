@@ -1,0 +1,27 @@
+AGENTS.md
+  s_4bfa04c49dd695::t_fb582f70c98ba6 22-23
+docs/shakva.ebnf
+  s_4bfa04c49dd695::t_fb582f70c98ba6 43
+examples/fibonacci.shk
+  s_4bfa04c49dd695::t_fb582f70c98ba6 2-4,13
+docs/bootstrap.md
+  s_4bfa04c49dd695::t_fb582f70c98ba6 12-24
+docs/semantics.md
+  s_4bfa04c49dd695::t_fb582f70c98ba6 1-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3362364242bd3ddfc40b5e97818306d78c2fa1fb",
+  "prompts": {},
+  "sessions": {
+    "s_4bfa04c49dd695": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a289cf-1d90-7b62-b83a-319d13ba4e80",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
