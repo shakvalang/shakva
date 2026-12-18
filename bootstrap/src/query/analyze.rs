@@ -1,5 +1,7 @@
+use std::path::Path;
+
 use crate::{ci::CompilerInstance, source_file::SourceFile, syntax::ShakvaFile};
 
-pub fn parse_file<'src>(ci: &CompilerInstance, src: &'src SourceFile) -> ShakvaFile<'src> {
+pub fn analyze_package(ci: &CompilerInstance, path: &Path) {
     todo!()
 }
