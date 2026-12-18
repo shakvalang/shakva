@@ -1,0 +1,19 @@
+README.md
+  s_6742b6cf6ee52f::t_821516c48b8c34 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a6be8a778ea73f7576f25d50736d592aeefb5714",
+  "prompts": {},
+  "sessions": {
+    "s_6742b6cf6ee52f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a289b5-aca7-7b80-a994-6b719b42435f",
+        "model": "unknown"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
