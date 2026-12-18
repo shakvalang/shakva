@@ -13,7 +13,7 @@ pub struct CompilerInstance {
 }
 
 impl CompilerInstance {
-    pub fn new(cfg: Config) -> Self {
+    pub fn new(_cfg: Config) -> Self {
         Self {
             sm: SourceMap::new(),
             dctx: DiagCtx::new(),

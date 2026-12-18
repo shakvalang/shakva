@@ -1,93 +1,202 @@
 use crate::{
-    source_file::{BytePos, Span, Spanned},
+    diag::Diag,
+    source_file::{SourceFile, Span, Spanned},
+    symbol::SymbolInterner,
     syntax::*,
 };
+use TokenKind::*;
 
-pub fn parse_file<'src>(src: &'src str, start: BytePos) -> ShakvaFile {
-    let mut lexer = Lexer::new(src, start);
-    let cur_tok = lexer.next_token();
-    let mut parser = Parser { lexer, cur_tok };
+type Parsed<T> = Result<T, Diag>;
+// Bound recursive descent and the depth of the resulting boxed tree.
+const MAX_DEPTH: usize = 96;
 
-    parser.parse_file()
+pub(crate) fn parse_file(file: &SourceFile, syms: &SymbolInterner) -> Parsed<ShakvaFile> {
+    let mut lexer = Lexer::new(&file.text, file.span.lo(), syms);
+    let current = lexer.next_token();
+    let mut parser = Parser { lexer, current };
+    Ok(ShakvaFile {
+        exprs: parser.sequence(Eof, 0)?,
+    })
 }
 
-#[derive(Debug)]
-struct Parser<'src> {
-    lexer: Lexer<'src>,
-    cur_tok: Token,
+struct Parser<'a> {
+    lexer: Lexer<'a>,
+    current: Token,
 }
 
-impl<'src> Parser<'src> {
-    fn parse_file(&mut self) -> ShakvaFile {
-        let mut exprs = vec![];
-        while !self.is_at_eof() {
-            exprs.push(self.parse_expr(0));
+fn through(first: Span, last: Span) -> Span {
+    Span::try_new(first.lo(), last.hi()).expect("tokens occur in source order")
+}
 
-            if self.eat(TokenKind::Semi) {
-                continue;
-            }
-            if self.is_at_eof() || self.cur_tok.line_break_before {
-                continue;
-            }
-
-            break;
-        }
-
-        ShakvaFile { exprs }
+impl Parser<'_> {
+    fn bump(&mut self) -> Token {
+        std::mem::replace(&mut self.current, self.lexer.next_token())
     }
 
-    fn parse_expr(&mut self, min_bp: u8) -> Expr {
-        let mut lhs = self.parse_expr_start(min_bp);
+    fn require(&mut self, kind: TokenKind, message: &str) -> Parsed<Token> {
+        if self.current.kind != kind {
+            return Err(Diag::error(self.current.span, message));
+        }
+        Ok(self.bump())
+    }
 
-        loop {
-            if self.is_at_eof() {
-                break;
+    fn sequence(&mut self, end: TokenKind, depth: usize) -> Parsed<Vec<Expr>> {
+        let mut exprs = Vec::new();
+        while self.current.kind != end && self.current.kind != Eof {
+            exprs.push(self.statement(depth)?);
+            if self.current.kind == Semi {
+                self.bump();
+            } else if self.current.kind != end
+                && self.current.kind != Eof
+                && !self.current.line_break_before
+            {
+                return Err(Diag::error(self.current.span, "expected a newline or `;`"));
             }
-            let op = self.parse_infix_op();
-            let (lbp, rbp) = op.value.bp();
-            if lbp < min_bp {
-                break;
-            }
+        }
+        Ok(exprs)
+    }
+
+    fn statement(&mut self, depth: usize) -> Parsed<Expr> {
+        let start = self.current.span;
+        if self.current.kind == WhileKw {
             self.bump();
+            let cond = Box::new(self.expr(0, depth)?);
+            let open = self.require(LBrace, "expected `{` after condition")?;
+            let exprs = self.sequence(RBrace, depth + 1)?;
+            let close = self.require(RBrace, "expected `}`")?;
+            let body = Spanned {
+                value: Body { exprs },
+                span: through(open.span, close.span),
+            };
+            return Ok(Expr {
+                kind: ExprKind::While { cond, body },
+                span: through(start, close.span),
+            });
+        }
+        let mutability = if self.current.kind == MutKw {
+            self.bump();
+            Mutability::Mutable
+        } else {
+            Mutability::Immutable
+        };
+        let ident = self.require(Ident, "expected a binding, assignment, call or `while`")?;
+        let name = Spanned {
+            value: ident.sym,
+            span: ident.span,
+        };
+        if self.current.line_break_before {
+            return Err(Diag::error(
+                self.current.span,
+                "unexpected newline after name",
+            ));
+        }
+        if mutability == Mutability::Mutable && self.current.kind != Bind {
+            return Err(Diag::error(
+                self.current.span,
+                "expected `:=` after mutable binding name",
+            ));
+        }
+        let op = self.bump();
+        if op.kind == LParen {
+            let arg = self.expr(0, depth)?;
+            if self.current.kind == Comma {
+                self.bump();
+            }
+            let close = self.require(RParen, "expected `)` after one argument")?;
+            let callee = Box::new(Expr {
+                kind: ExprKind::Ref(ident.sym),
+                span: ident.span,
+            });
+            return Ok(Expr {
+                kind: ExprKind::Call {
+                    callee,
+                    args: vec![arg],
+                },
+                span: through(start, close.span),
+            });
+        }
+        if !matches!(op.kind, Bind | Rebind | PlusEq) {
+            return Err(Diag::error(op.span, "expected `:=`, `=`, `+=` or `(`"));
+        }
+        let rhs = Box::new(self.expr(0, depth)?);
+        let end = rhs.span;
+        let kind = if op.kind == Bind {
+            ExprKind::Bind {
+                name,
+                mutability,
+                init: rhs,
+            }
+        } else {
+            ExprKind::Assign {
+                name,
+                op: if op.kind == Rebind {
+                    AssignOp::Set
+                } else {
+                    AssignOp::Add
+                },
+                rhs,
+            }
+        };
+        Ok(Expr {
+            kind,
+            span: through(start, end),
+        })
+    }
 
-            let rhs = self.parse_expr(rbp);
-            let span = lhs.span.lo()..rhs.span.hi();
+    fn expr(&mut self, min_bp: u8, mut depth: usize) -> Parsed<Expr> {
+        if depth >= MAX_DEPTH {
+            return Err(Diag::error(
+                self.current.span,
+                "stage0 nesting limit exceeded",
+            ));
+        }
+        let token = self.bump();
+        let mut span = token.span;
+        let kind = match token.kind {
+            Ident => ExprKind::Ref(token.sym),
+            Literal(kind) => ExprKind::LitConst(LitConstData {
+                kind,
+                sym: token.sym,
+            }),
+            LParen => {
+                let inner = Box::new(self.expr(0, depth + 1)?);
+                span = through(span, self.require(RParen, "expected `)`")?.span);
+                ExprKind::Paren { inner }
+            }
+            _ => {
+                return Err(Diag::error(
+                    span,
+                    "expected an integer, name or parenthesized expression",
+                ));
+            }
+        };
+        let mut lhs = Expr { kind, span };
+        while !self.current.line_break_before {
+            let value = match self.current.kind {
+                Plus => InfixOp::Add,
+                Lt => InfixOp::Lt,
+                _ => break,
+            };
+            let (left, right) = value.bp();
+            if left < min_bp {
+                break;
+            }
+            let op = Spanned {
+                value,
+                span: self.bump().span,
+            };
+            depth += 1;
+            let rhs = self.expr(right, depth)?;
+            let span = through(lhs.span, rhs.span);
             lhs = Expr {
                 kind: ExprKind::Infix {
                     lhs: Box::new(lhs),
                     op,
                     rhs: Box::new(rhs),
                 },
-                span: Span::try_new(span.start, span.end).unwrap(),
+                span,
             };
         }
-
-        lhs
-    }
-
-    fn parse_expr_start(&mut self, min_bp: u8) -> Expr {
-        let tok = self.peek();
-
-        todo!()
-    }
-
-    fn parse_infix_op(&mut self) -> Spanned<InfixOp> {
-        todo!()
-    }
-
-    fn eat(&mut self, tok: TokenKind) -> bool {
-        todo!()
-    }
-
-    fn is_at_eof(&self) -> bool {
-        todo!()
-    }
-
-    fn bump(&mut self) {
-        todo!()
-    }
-
-    fn peek(&self) -> &Token {
-        &self.cur_tok
+        Ok(lhs)
     }
 }
