@@ -1,10 +1,10 @@
 use crate::{
-    source_file::{FileSpanned, Span},
+    source_file::{BytePos, Span, Spanned},
     syntax::*,
 };
 
-pub fn parse_file<'src>(src: &'src str) -> ShakvaFile<'src> {
-    let mut lexer = Lexer::new(src);
+pub fn parse_file<'src>(src: &'src str, start: BytePos) -> ShakvaFile {
+    let mut lexer = Lexer::new(src, start);
     let cur_tok = lexer.next_token();
     let mut parser = Parser { lexer, cur_tok };
 
@@ -18,7 +18,7 @@ struct Parser<'src> {
 }
 
 impl<'src> Parser<'src> {
-    fn parse_file(&mut self) -> ShakvaFile<'src> {
+    fn parse_file(&mut self) -> ShakvaFile {
         let mut exprs = vec![];
         while !self.is_at_eof() {
             exprs.push(self.parse_expr(0));
@@ -36,7 +36,7 @@ impl<'src> Parser<'src> {
         ShakvaFile { exprs }
     }
 
-    fn parse_expr(&mut self, min_bp: u8) -> Expr<'src> {
+    fn parse_expr(&mut self, min_bp: u8) -> Expr {
         let mut lhs = self.parse_expr_start(min_bp);
 
         loop {
@@ -65,13 +65,13 @@ impl<'src> Parser<'src> {
         lhs
     }
 
-    fn parse_expr_start(&mut self, min_bp: u8) -> Expr<'src> {
+    fn parse_expr_start(&mut self, min_bp: u8) -> Expr {
         let tok = self.peek();
 
         todo!()
     }
 
-    fn parse_infix_op(&mut self) -> FileSpanned<InfixOp> {
+    fn parse_infix_op(&mut self) -> Spanned<InfixOp> {
         todo!()
     }
 

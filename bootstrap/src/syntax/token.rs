@@ -1,8 +1,9 @@
-use crate::source_file::Span;
+use crate::{source_file::Span, symbol::Symbol};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Token {
     pub kind: TokenKind,
+    pub sym: Symbol,
     pub span: Span,
     pub line_break_before: bool,
 }

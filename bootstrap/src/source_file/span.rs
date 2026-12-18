@@ -28,6 +28,12 @@ impl Span {
     }
 }
 
+#[derive(Debug)]
+pub struct Spanned<T> {
+    pub value: T,
+    pub span: Span,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FileSpan {
     lo: FileBytePos,
@@ -54,10 +60,4 @@ impl FileSpan {
     pub fn contains(&self, other: FileSpan) -> bool {
         other.lo >= self.lo && other.hi <= self.hi
     }
-}
-
-#[derive(Debug)]
-pub struct FileSpanned<T> {
-    pub value: T,
-    pub span: FileSpan,
 }

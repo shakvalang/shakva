@@ -1,4 +1,4 @@
-use crate::{diag::DiagCtx, source_file::SourceMap};
+use crate::{diag::DiagCtx, source_file::SourceMap, symbol::SymbolInterner};
 
 pub fn run_ci<R>(cfg: Config, f: impl FnOnce(&CompilerInstance) -> R) -> R {
     let ci = CompilerInstance::new(cfg);
@@ -9,6 +9,7 @@ pub fn run_ci<R>(cfg: Config, f: impl FnOnce(&CompilerInstance) -> R) -> R {
 pub struct CompilerInstance {
     pub sm: SourceMap,
     pub dctx: DiagCtx,
+    pub syms: SymbolInterner,
 }
 
 impl CompilerInstance {
@@ -16,6 +17,7 @@ impl CompilerInstance {
         Self {
             sm: SourceMap::new(),
             dctx: DiagCtx::new(),
+            syms: SymbolInterner::new(),
         }
     }
 }

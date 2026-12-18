@@ -1,139 +1,140 @@
 use crate::{
-    source_file::{FileSpanned, Span},
+    source_file::{Span, Spanned},
+    symbol::Symbol,
     syntax::LitConstKind,
 };
 
 #[derive(Debug)]
-pub struct ShakvaFile<'src> {
-    pub exprs: Vec<Expr<'src>>,
+pub struct ShakvaFile {
+    pub exprs: Vec<Expr>,
 }
 
 #[derive(Debug)]
-pub struct Expr<'src> {
-    pub kind: ExprKind<'src>,
+pub struct Expr {
+    pub kind: ExprKind,
     pub span: Span,
 }
 
 #[derive(Debug)]
-pub enum ExprKind<'src> {
+pub enum ExprKind {
     Infix {
-        lhs: Box<Expr<'src>>,
-        op: FileSpanned<InfixOp>,
-        rhs: Box<Expr<'src>>,
+        lhs: Box<Expr>,
+        op: Spanned<InfixOp>,
+        rhs: Box<Expr>,
     },
     Prefix {
-        op: FileSpanned<PrefixOp>,
-        rhs: Box<Expr<'src>>,
+        op: Spanned<PrefixOp>,
+        rhs: Box<Expr>,
     },
     Paren {
-        inner: Box<Expr<'src>>,
+        inner: Box<Expr>,
     },
-    LitConst(LitConstData<'src>),
-    Ref(&'src str),
+    LitConst(LitConstData),
+    Ref(Symbol),
     Call {
-        callee: Box<Expr<'src>>,
-        args: Vec<Expr<'src>>,
+        callee: Box<Expr>,
+        args: Vec<Expr>,
     },
     If {
-        if_branch: FileSpanned<IfBranch<'src>>,
-        elif_branches: Vec<FileSpanned<ElifBranch<'src>>>,
-        else_branch: Option<FileSpanned<ElseBranch<'src>>>,
+        if_branch: Spanned<IfBranch>,
+        elif_branches: Vec<Spanned<ElifBranch>>,
+        else_branch: Option<Spanned<ElseBranch>>,
     },
     Lambda {
-        params: Vec<FileSpanned<&'src str>>,
-        body: FileSpanned<Body<'src>>,
+        params: Vec<Spanned<Symbol>>,
+        body: Spanned<Body>,
     },
     Match {
-        scrutinee: Box<Expr<'src>>,
-        arms: Vec<FileSpanned<MatchArm<'src>>>,
+        scrutinee: Box<Expr>,
+        arms: Vec<Spanned<MatchArm>>,
     },
     For {
-        pat: FileSpanned<Pattern<'src>>,
-        iterable: Box<Expr<'src>>,
-        guard: Option<Box<Expr<'src>>>,
-        body: FileSpanned<Body<'src>>,
+        pat: Spanned<Pattern>,
+        iterable: Box<Expr>,
+        guard: Option<Box<Expr>>,
+        body: Spanned<Body>,
     },
     While {
-        cond: Box<Expr<'src>>,
-        body: FileSpanned<Body<'src>>,
+        cond: Box<Expr>,
+        body: Spanned<Body>,
     },
     DoWhile {
-        body: FileSpanned<Body<'src>>,
-        cond: Box<Expr<'src>>,
+        body: Spanned<Body>,
+        cond: Box<Expr>,
     },
     Loop {
-        body: FileSpanned<Body<'src>>,
+        body: Spanned<Body>,
     },
     Break {
-        expr: Option<Box<Expr<'src>>>,
+        expr: Option<Box<Expr>>,
     },
     Continue,
     Try {
-        try_block: FileSpanned<Body<'src>>,
-        catch_blocks: Vec<FileSpanned<CatchBlock<'src>>>,
-        finally_block: Option<FileSpanned<Body<'src>>>,
+        try_block: Spanned<Body>,
+        catch_blocks: Vec<Spanned<CatchBlock>>,
+        finally_block: Option<Spanned<Body>>,
     },
     Throw {
-        expr: Box<Expr<'src>>,
+        expr: Box<Expr>,
     },
     Compare {
-        first: Box<Expr<'src>>,
-        rest: Vec<(FileSpanned<CompareOp>, Expr<'src>)>,
+        first: Box<Expr>,
+        rest: Vec<(Spanned<CompareOp>, Expr)>,
     },
     Return {
-        expr: Option<Box<Expr<'src>>>,
+        expr: Option<Box<Expr>>,
     },
     Error,
 }
 
 #[derive(Debug)]
-pub struct IfBranch<'src> {
-    pub cond: Box<Expr<'src>>,
-    pub body: FileSpanned<Body<'src>>,
+pub struct IfBranch {
+    pub cond: Box<Expr>,
+    pub body: Spanned<Body>,
 }
 
 #[derive(Debug)]
-pub struct ElifBranch<'src> {
-    pub cond: Expr<'src>,
-    pub body: FileSpanned<Body<'src>>,
+pub struct ElifBranch {
+    pub cond: Expr,
+    pub body: Spanned<Body>,
 }
 
 #[derive(Debug)]
-pub struct ElseBranch<'src> {
-    pub body: FileSpanned<Body<'src>>,
+pub struct ElseBranch {
+    pub body: Spanned<Body>,
 }
 
 #[derive(Debug)]
-pub struct Body<'src> {
-    pub exprs: Vec<Expr<'src>>,
+pub struct Body {
+    pub exprs: Vec<Expr>,
 }
 
 #[derive(Debug)]
-pub struct MatchArm<'src> {
-    pub pat: FileSpanned<Pattern<'src>>,
-    pub guard: Option<Expr<'src>>,
-    pub body: FileSpanned<Body<'src>>,
+pub struct MatchArm {
+    pub pat: Spanned<Pattern>,
+    pub guard: Option<Expr>,
+    pub body: Spanned<Body>,
 }
 
 #[derive(Debug)]
-pub enum Pattern<'src> {
-    Ident(FileSpanned<&'src str>),
+pub enum Pattern {
+    Ident(Symbol),
     LitConst {
-        op: Option<FileSpanned<PrefixOp>>,
-        data: FileSpanned<LitConstData<'src>>,
+        op: Option<Spanned<PrefixOp>>,
+        data: Spanned<LitConstData>,
     },
 }
 
 #[derive(Debug)]
-pub struct CatchBlock<'src> {
-    pub pat: FileSpanned<Pattern<'src>>,
-    pub body: FileSpanned<Body<'src>>,
+pub struct CatchBlock {
+    pub pat: Spanned<Pattern>,
+    pub body: Spanned<Body>,
 }
 
 #[derive(Debug)]
-pub struct LitConstData<'src> {
+pub struct LitConstData {
     pub kind: LitConstKind,
-    pub text: &'src str,
+    pub sym: Symbol,
 }
 
 #[derive(Debug)]

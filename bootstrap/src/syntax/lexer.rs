@@ -1,6 +1,9 @@
 use std::str::Chars;
 
-use crate::syntax::{Token, TokenKind};
+use crate::{
+    source_file::BytePos,
+    syntax::{Token, TokenKind},
+};
 use TokenKind::*;
 use memchr::memchr;
 
@@ -10,20 +13,12 @@ pub struct Lexer<'src> {
 }
 
 impl<'src> Lexer<'src> {
-    pub fn new(input: &'src str) -> Self {
+    pub fn new(input: &'src str, start: BytePos) -> Self {
         let char_cursor = Cursor::new(input);
         Self { char_cursor }
     }
 
     pub fn next_token(&mut self) -> Token {
-        let Some(first_char) = self.char_cursor.bump() else {
-            todo!("return eof")
-        };
-
-        let kind = match first_char {
-            _ => Unknown,
-        };
-
         todo!()
     }
 }
