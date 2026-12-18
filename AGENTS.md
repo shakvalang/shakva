@@ -19,6 +19,8 @@ Consult the [architecture decision records](docs/adr/README.md) when changing co
 
 Read [The Zen of Shakva](docs/zen.md) before proposing a language change. It records the project's design principles.
 
+See [Shakva semantics](docs/semantics.md) for agreed language behavior and open questions.
+
 Use [the grammar](docs/shakva.ebnf) to look up syntax described so far. Read the comments alongside the productions for trailing lambdas, `match`, `break`, and `do … while`. The comments specify how to resolve cases where the productions alone allow multiple parses.
 
 [shkc/parse.shk](shkc/parse.shk) is a sketch of how a parser might be written in Shakva. It explores possible grammar extensions such as `try … catch`. Both artifacts are partial. The immediate design goal is to use them together to define enough of the grammar for bootstrapping. Ask the author when a sketch leaves a design choice open.
