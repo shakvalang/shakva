@@ -4,24 +4,24 @@ pub parseFile := { input =>
     tokens := []
     errors := []
     loop {
-        token := nextToken(ref lexer)
+        token := nextToken(inout lexer)
         match token.kind {
             WS => continue
             Comment => continue
             _ => {}
         }
         match lexicalError(token.kind) {
-            Some(message) => errors.push({ message, span: token.span })
+            Some(message) => errors.push!({ message, span: token.span })
             None => {}
         }
-        tokens.push(token)
+        tokens.push!(token)
         if token.kind == Eof {
             break
         }
     }
 
     parseCtx := { tokens, pos: 0, errors }
-    stmts := parseFileImpl(ref parseCtx)
+    stmts := parseFileImpl(inout parseCtx)
     { stmts, errors: parseCtx.errors }
 }
 
@@ -33,63 +33,63 @@ lexicalError := { kind =>
     }
 }
 
-parseFileImpl := { ref ctx =>
+parseFileImpl := { inout ctx =>
     stmts := []
 
     while not atEof(ctx) {
         if seeingSemi(ctx) {
-            eat(ref ctx)
+            eat(inout ctx)
             continue
         }
         if not (lexicalError(firstToken(ctx).kind) == None) {
-            recover(ref ctx)
+            recover(inout ctx)
             continue
         }
         stmt := try {
-            parseStmt(ref ctx)
+            parseStmt(inout ctx)
         } catch e {
             if lexicalError(firstToken(ctx).kind) == None {
-                ctx.errors.push(e.parseError)
+                ctx.errors.push!(e.parseError)
             }
-            recover(ref ctx)
+            recover(inout ctx)
             continue
         }
-        stmts.push(stmt)
+        stmts.push!(stmt)
     }
 
     stmts
 }
 
-recover := { ref ctx =>
+recover := { inout ctx =>
     while not atEof(ctx) and not seeingSemi(ctx) {
-        eat(ref ctx)
+        eat(inout ctx)
     }
 }
 
-parseStmt := { ref ctx =>
+parseStmt := { inout ctx =>
     if seeingAssign(ctx) {
-        parseAssign(ref ctx)
+        parseAssign(inout ctx)
     } elif seeingBind(ctx) {
-        parseBind(ref ctx)
+        parseBind(inout ctx)
     } elif seeingExpr(ctx) {
-        parseExpr(ref ctx)
+        parseExpr(inout ctx)
     } 
 }
 
-parseAssign := { ref ctx =>
-    { lhs: parseIdent(ref ctx), op: parseAssignOp(ref ctx), rhs: parseExpr(ref ctx) }
+parseAssign := { inout ctx =>
+    { lhs: parseIdent(inout ctx), op: parseAssignOp(inout ctx), rhs: parseExpr(inout ctx) }
 }
 
-parseBind := { ref ctx =>
-    lhs := parseIdent(ref ctx)
-    eat(ref ctx) # :=
-    { lhs, rhs: parseExpr(ref ctx) }
+parseBind := { inout ctx =>
+    lhs := parseIdent(inout ctx)
+    eat(inout ctx) # :=
+    { lhs, rhs: parseExpr(inout ctx) }
 }
 
-parseExpr := { ref ctx => parseExprMinBp(ref ctx, 0) }
+parseExpr := { inout ctx => parseExprMinBp(inout ctx, 0) }
 
-parseExprMinBp := { ref ctx, minBp =>
-    lhs := parseExprStart(ref ctx)
+parseExprMinBp := { inout ctx, minBp =>
+    lhs := parseExprStart(inout ctx)
 }
 
 firstToken := { ctx => ctx.tokens[ctx.pos] }
@@ -114,7 +114,7 @@ seeingSemi := { ctx =>
 
 seeingBind := { ctx => firstToken(ctx).kind == Ident and secondToken(ctx).kind == ':=' }
 
-eat := { ref ctx =>
+eat := { inout ctx =>
     token := firstToken(ctx)
     if not (token.kind == Eof) {
         ctx.pos += 1

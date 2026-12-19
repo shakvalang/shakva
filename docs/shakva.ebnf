@@ -43,7 +43,8 @@ exprs = expr { ";" expr } [ ";" ] .
 
 expr = assign | bind | or_expr .
 
-assign    = IDENT assign_op expr .
+place     = IDENT { "." IDENT } .
+assign    = place assign_op expr .
 assign_op = "="
           | "+="
           | "-="
@@ -92,11 +93,14 @@ callee    = paren_expr
           | try_expr
           | throw_expr .
 
-(* A trailing lambda joins the call immediately after paren_args; otherwise it starts a call. *)
-call_suffix = { lambda_expr } { paren_args { lambda_expr } } .
+(* A trailing lambda joins the call immediately after paren_args; otherwise it starts a call.
+ * Parse .name followed by paren_args as a method call. Use (x.name)() to call
+ * a field value. The ! in .name!() marks an inout receiver. *)
+call_suffix = { lambda_expr } { postfix { lambda_expr } } .
+postfix     = paren_args | "." IDENT [ [ "!" ] paren_args ] .
 
 paren_args = "(" [ arg { "," arg } [ "," ] ] ")" .
-arg        = expr | "ref" IDENT .
+arg        = expr | "inout" place .
 
 body = "{" [ exprs ] "}" .
 
@@ -107,10 +111,10 @@ else_branch = "else" body .
 
 lambda_expr   = "{" [ lambda_params ] "=>" [ exprs ] "}" .
 lambda_params = lambda_param { "," lambda_param } [ "," ] .
-lambda_param  = [ "ref" ] IDENT .
+lambda_param  = [ "inout" ] IDENT .
 
 match_expr = "match" scrutinee "{" match_arms "}" .
-(* At the scrutinee's outermost depth, call_suffix = { paren_args }. *)
+(* At the scrutinee's outermost depth, call_suffix = { postfix }. *)
 scrutinee  = expr .
 match_arms = match_arm { ";" match_arm } [ ";" ] .
 match_arm  = pat [ guard ] "=>" arm_body .

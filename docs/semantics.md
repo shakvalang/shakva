@@ -97,47 +97,71 @@ declaration with `count = 10` would change the outer binding.
 
 ## Parameters and arguments
 
-An ordinary parameter is a local binding initialized with the argument's
-value. Reassigning it leaves the caller's binding unchanged.
+An ordinary parameter receives the argument's value in a local binding.
+Reassigning the parameter or changing its contents, including fields and
+nested collections, leaves the caller's value unchanged.
 
-A `ref` parameter aliases the caller's variable for the duration of the call.
-Assignments through the parameter update that variable immediately.
-Write `ref` on the parameter and on each explicit argument passed to it.
-A missing or extra `ref` is a compile-time error. The argument after `ref`
-must name an assignable variable.
+An `inout` parameter aliases the caller's variable for the duration of the
+call. Changes through the parameter take effect immediately. Write `inout`
+on both the parameter and the corresponding explicit argument. The argument
+must be an assignable variable or a path to one of its fields.
 
 ```shakva
-add := { ref total, amount =>
+add := { inout total, amount =>
     total += amount
 }
 
 count := 1
 step := 2
-add(ref count, step)
+add(inout count, step)
 println(count)
 ```
 
-This prints `3`. `add(count, step)` omits the required `ref`, while
-`add(ref count, ref step)` adds one to a value argument. The call
-`add(ref 1, step)` fails because a literal cannot be assigned to.
+This prints `3`. Both `add(count, step)` and `add(inout count, inout step)`
+are compile-time errors because the argument modes disagree with the
+parameters. `add(inout 1, step)` fails because a literal cannot be assigned to.
 
 ### Method calls
 
-A call `x.f(args)` passes `x` as the first argument to the free function
-`f`. If the first parameter takes a value, `x.f(args)` means `f(x, args)`.
-If it takes a reference, the receiver must be assignable and the call
-means `f(ref x, args)`. Only the receiver gets an implicit `ref`.
-For the function defined above, `count.add(step)` means `add(ref count, step)`.
+A method call passes the receiver as the first argument to a free function.
+The syntax determines how the receiver is passed before overload resolution.
 
-In the [lexer sketch](../shkc/lex.shk), `nextToken` forwards its reference
-with `lexer.scanToken()`, equivalent to `scanToken(ref lexer)`. In contrast,
-`lexer.peek()` passes the current value, just like `peek(lexer)`.
+| Method call | Equivalent function call |
+| --- | --- |
+| `x.f(args)` | `f(x, args)` |
+| `x.f!(args)` | `f(inout x, args)` |
+
+The `!` belongs to the call syntax. Both forms look up the name `f`.
+An `inout` receiver requires `!` and a value receiver forbids it.
+Explicit arguments follow the same rules as in a function call.
+
+In the [lexer sketch](../shkc/lex.shk), `lexer.scanToken!()` means
+`scanToken(inout lexer)`, while `lexer.peek()` means `peek(lexer)`.
+In the [parser sketch](../shkc/parse.shk), `ctx.errors.push!(e.parseError)`
+means `push(inout ctx.errors, e.parseError)`.
+
+### Overlapping arguments
+
+For each call, the compiler must be able to prove that all `inout`
+arguments, including the receiver of a `!` call, are disjoint. Otherwise
+the call is a compile-time error. A variable overlaps itself and all its
+fields. Distinct fields of a record are disjoint.
+
+```shakva
+swap(inout x, inout x)              # Error
+x.swap!(inout x)                    # Same error
+swap(inout point.x, inout point.y)  # OK
+```
+
+Ordinary arguments are evaluated by value before the function body runs.
+For example, if `count` is `3`, `count.add!(count)` passes `3` as the amount
+and updates `count` to `6`.
 
 ### Overload resolution
 
 Overload resolution ignores the passing mode of every parameter, including
-the receiver, and any `ref` markers at the call site. Once a function is
-selected, the compiler checks the call against its parameter modes.
+the receiver, and any `inout` or `!` markers at the call site. Once a
+function is selected, the compiler checks the call against its parameter modes.
 A mismatch is a compile-time error and never triggers another search.
 
 Which arguments participate in overload resolution remains open.
