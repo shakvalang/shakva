@@ -73,12 +73,6 @@ impl Parser<'_> {
                 span: through(start, close.span),
             });
         }
-        let mutability = if self.current.kind == MutKw {
-            self.bump();
-            Mutability::Mutable
-        } else {
-            Mutability::Immutable
-        };
         let ident = self.require(Ident, "expected a binding, assignment, call or `while`")?;
         let name = Spanned {
             value: ident.sym,
@@ -88,12 +82,6 @@ impl Parser<'_> {
             return Err(Diag::error(
                 self.current.span,
                 "unexpected newline after name",
-            ));
-        }
-        if mutability == Mutability::Mutable && self.current.kind != Bind {
-            return Err(Diag::error(
-                self.current.span,
-                "expected `:=` after mutable binding name",
             ));
         }
         let op = self.bump();
@@ -121,11 +109,7 @@ impl Parser<'_> {
         let rhs = Box::new(self.expr(0, depth)?);
         let end = rhs.span;
         let kind = if op.kind == Bind {
-            ExprKind::Bind {
-                name,
-                mutability,
-                init: rhs,
-            }
+            ExprKind::Bind { name, init: rhs }
         } else {
             ExprKind::Assign {
                 name,

@@ -35,7 +35,6 @@ fn core(name: &str) -> Option<Output> {
 
 struct Binding {
     id: usize,
-    mutability: Mutability,
     declaration: Span,
 }
 
@@ -107,11 +106,7 @@ impl Analyzer<'_> {
 
     fn statement(&mut self, expr: &Expr) -> Result<Statement, Diag> {
         match &expr.kind {
-            ExprKind::Bind {
-                name,
-                mutability,
-                init,
-            } => {
+            ExprKind::Bind { name, init } => {
                 let text = self.syms.spelling(name.value);
                 if core(&text).is_some() {
                     return Err(Diag::error(
@@ -135,7 +130,6 @@ impl Analyzer<'_> {
                     name.value,
                     Binding {
                         id,
-                        mutability: *mutability,
                         declaration: name.span,
                     },
                 );
@@ -143,14 +137,6 @@ impl Analyzer<'_> {
             }
             ExprKind::Assign { name, op, rhs } => {
                 let binding = self.lookup(name.value, name.span)?;
-                if binding.mutability == Mutability::Immutable {
-                    return Err(
-                        Diag::error(name.span, "cannot assign to an immutable binding").label(
-                            binding.declaration,
-                            "declare with `mut` to allow reassignment",
-                        ),
-                    );
-                }
                 let value = self.integer(rhs)?;
                 let id = binding.id;
                 Ok(Statement::Assign(

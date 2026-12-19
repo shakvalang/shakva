@@ -12,12 +12,12 @@ The proposed stage0 is a small compiler written in Rust that translates a subset
 
 ## Stage0 scope for Fibonacci
 
-Use the [language semantics](semantics.md) for immutable and mutable
-bindings, lexical scopes, assignment and evaluation order. The example
-needs decimal integer literals, `+`, `<`, `while`, `=`, `+=` and
+Use the [language semantics](semantics.md) for bindings, lexical scopes,
+assignment and evaluation order. The example needs decimal integer
+literals, `+`, `<`, `while`, `=`, `+=` and
 `std.core.println`. The body declares a fresh `next` on each iteration.
 
-For this milestone, stage0 may represent `Int` with C's `int64_t`. Reject
+For this milestone, stage0 may represent `int` with C's `int64_t`. Reject
 out-of-range literals during compilation. Check addition, including `+=`,
 before signed overflow can occur. If a result is out of range, stop with
 a diagnostic explaining the stage0 limitation. The language still requires

@@ -19,7 +19,6 @@ pub struct Expr {
 pub enum ExprKind {
     Bind {
         name: Spanned<Symbol>,
-        mutability: Mutability,
         init: Box<Expr>,
     },
     Assign {
@@ -209,13 +208,6 @@ pub enum CompareOp {
     Lt,
     Le,
     Error,
-}
-
-/// Whether a binding permits reassignment.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mutability {
-    Immutable,
-    Mutable,
 }
 
 /// Assignment forms supported by stage0.
