@@ -1,0 +1,159 @@
+# Lexer sketch. Fixed spellings are string literal types in TokenKind.
+# Keep the original text, including escapes and leading zeros.
+const keywords := [
+    'const', 'type', 'fn', 'ref', 'is', 'and', 'or', 'not', 'true', 'false',
+    'if', 'elif', 'else', 'match', 'for', 'in', 'while', 'do', 'loop',
+    'break', 'continue', 'return', 'try', 'catch', 'finally', 'throw',
+]
+
+# scanPunct takes the first match. Put longer spellings before their prefixes.
+const punctuation := [
+    '...', '**=', '//=',
+    '->', '=>', '**', '//', '==', '>=', '<=', ':=', '+=', '-=', '*=', '/=', '%=',
+    '+', '-', '*', '/', '%', '>', '<', '=',
+    '(', ')', '[', ']', '{', '}', ',', ':', ';', '.', '?', '!', '|',
+]
+
+type Keyword = ...keywords
+type Punctuation = ...punctuation
+
+type LitKind :=
+    | IntLit
+    | FloatLit
+    | StrLit { terminated: bool }
+
+type SpecialToken :=
+    | WS
+    | NewLine
+    | Comment
+    | Ident
+    | Literal(LitKind)
+    | Unknown
+    | Eof
+
+type TokenKind = SpecialToken | Keyword | Punctuation | '_'
+
+# input is a source file. pos is a byte offset into its UTF-8 text.
+pub fn newLexer { input => { input, pos: 0 } }
+
+pub fn nextToken { ref lexer =>
+    start := lexer.pos
+    kind := lexer.scanToken()
+    span := lexer.input.span(start, lexer.pos)
+    text := lexer.input.text.sliceBytes(start, lexer.pos)
+    { kind, text, span }
+}
+
+fn scanToken { ref lexer =>
+    match lexer.peek() {
+        None => Eof
+        Some(c) if c.isNewLine() => {
+            lexer.pos += c.byteLen()
+            if c == '\r' {
+                lexer.eatSpelling('\n')
+            }
+            NewLine
+        }
+        Some(c) if c.isSpace() => {
+            lexer.skipWhile(isSpace)
+            WS
+        }
+        Some('#') => {
+            lexer.skipWhile() { c => not c.isNewLine() }
+            Comment
+        }
+        Some('\'') => Literal(StrLit { terminated: lexer.scanString() })
+        Some(c) if c.isAsciiDigit() => lexer.scanNumber()
+        Some(c) if c.isIdentStart() => lexer.scanWord()
+        Some(c) => lexer.scanPunct(c)
+    }
+}
+
+fn scanWord { ref lexer =>
+    start := lexer.pos
+    lexer.skipWhile() { c => c.isIdentStart() or c.isAsciiDigit() }
+    word := lexer.input.text.sliceBytes(start, lexer.pos)
+
+    if word == '_' {
+        '_'
+    } elif word is Keyword {
+        word
+    } else {
+        Ident
+    }
+}
+
+# Leave the dot in 1.foo for the next token.
+fn scanNumber { ref lexer =>
+    lexer.skipWhile(isAsciiDigit)
+    end := lexer.pos
+    if lexer.eatSpelling('.') {
+        match lexer.peek() {
+            Some(c) if c.isAsciiDigit() => {
+                lexer.skipWhile(isAsciiDigit)
+                return Literal(FloatLit)
+            }
+            _ => lexer.pos = end
+        }
+    }
+    Literal(IntLit)
+}
+
+# Stop before a line ending, even after a backslash.
+fn scanString { ref lexer =>
+    lexer.pos += 1  # Opening single quote.
+    escaped := false
+    loop {
+        match lexer.peek() {
+            None => break
+            Some(c) if c.isNewLine() => break
+            Some(c) => {
+                lexer.pos += c.byteLen()
+                if escaped {
+                    escaped = false
+                } elif c == '\'' {
+                    return true
+                } elif c == '\\' {
+                    escaped = true
+                }
+            }
+        }
+    }
+
+    false
+}
+
+fn eatSpelling { ref lexer, spelling =>
+    if lexer.input.text.startsWithAt(spelling, lexer.pos) {
+        lexer.pos += spelling.byteLen()
+        return true
+    }
+    false
+}
+
+fn scanPunct { ref lexer, first =>
+    for spelling in punctuation {
+        if lexer.eatSpelling(spelling) {
+            return spelling
+        }
+    }
+
+    lexer.pos += first.byteLen()
+    Unknown
+}
+
+fn isNewLine { c => c == '\r' or c == '\n' }
+fn isSpace { c => c == ' ' or c == '\t' }
+fn isIdentStart { c => c == '_' or c.isAsciiLetter() }
+
+# pos always points to a UTF-8 boundary. At EOF scalarAt returns None.
+fn peek { lexer => lexer.input.text.scalarAt(lexer.pos) }
+
+fn skipWhile { ref lexer, predicate =>
+    loop {
+        match lexer.peek() {
+            Some(c) if predicate(c) => lexer.pos += c.byteLen()
+            _ => return
+        }
+    }
+}

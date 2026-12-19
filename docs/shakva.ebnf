@@ -18,13 +18,26 @@
  * ```
  *
  * SNAKE_UPPER_CASE production names are used to identify lexical (terminal) tokens. 
- * Non-terminals are in snake_case. Lexical tokens are enclosed in double quotes "".
+ * Non-terminals are in snake_case. Double quotes delimit fixed spellings in this grammar.
+ * In Shakva source, STR_LIT uses single quotes, as in 'hello'.
  * 
  * A newline may replace ";" between expressions or match arms.
  * No newline may precede an infix, binding or assignment operator, or any call suffix.
  *)
 
-shakva_file = [ exprs ] .
+shakva_file = [ file_item { ";" file_item } [ ";" ] ] .
+file_item   = type_decl | expr .
+
+(* A nominal type declares one or more constructors.
+ * The optional leading "|" has no effect on their meaning. *)
+type_decl = "type" IDENT ( "=" type_expr | ":=" enum_body ) .
+enum_body = [ "|" ] enum_ctor { "|" enum_ctor } .
+enum_ctor = IDENT [ "(" type_expr ")" | record_type ] .
+
+type_expr   = type_atom { "|" type_atom } .
+type_atom   = IDENT | STR_LIT | "..." IDENT | record_type .
+record_type = "{" [ type_field { "," type_field } [ "," ] ] "}" .
+type_field  = IDENT ":" type_expr .
 
 exprs = expr { ";" expr } [ ";" ] .
 
@@ -40,7 +53,7 @@ assign_op = "="
           | "**="
           | "//=" .
 
-bind = [ "mut" ] IDENT ":=" expr .
+bind = IDENT ":=" expr .
 
 (* or, and, additive and multiplicative operators associate left. Comparisons chain. *)
 or_expr      = and_expr { "or" and_expr } .
@@ -56,7 +69,7 @@ power_expr   = call_expr [ "**" neg_expr ] .
 paren_expr = "(" expr ")" .
 lit_expr   = INT_LIT
            | FLOAT_LIT
-           | STR_LIT 
+           | STR_LIT
            | "true" 
            | "false" .
 
@@ -82,7 +95,8 @@ callee    = paren_expr
 (* A trailing lambda joins the call immediately after paren_args; otherwise it starts a call. *)
 call_suffix = { lambda_expr } { paren_args { lambda_expr } } .
 
-paren_args = "(" [ expr { "," expr } [ "," ]] ")" .
+paren_args = "(" [ arg { "," arg } [ "," ] ] ")" .
+arg        = expr | "ref" IDENT .
 
 body = "{" [ exprs ] "}" .
 
@@ -92,7 +106,8 @@ elif_branch = "elif" expr body .
 else_branch = "else" body .
 
 lambda_expr   = "{" [ lambda_params ] "=>" [ exprs ] "}" .
-lambda_params = IDENT { "," IDENT } [ "," ] .
+lambda_params = lambda_param { "," lambda_param } [ "," ] .
+lambda_param  = [ "ref" ] IDENT .
 
 match_expr = "match" scrutinee "{" match_arms "}" .
 (* At the scrutinee's outermost depth, call_suffix = { paren_args }. *)

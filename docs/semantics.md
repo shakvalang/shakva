@@ -3,25 +3,88 @@
 These rules describe the language alongside the [grammar](shakva.ebnf).
 The [bootstrap plan](bootstrap.md) tracks which features stage0 needs.
 
+## Type declarations
+
+`type A = T` gives a type expression another name. An alias introduces no
+value or constructor. A union accepts values of any member directly.
+Alias expansion follows other aliases and stops at nominal types.
+
+`type A :=` introduces a fresh nominal type and declares one or more
+constructors. The first `|` is optional. Both `type A := Foo` and
+`type A := | Foo` declare a single constructor `Foo` without data.
+
+```shakva
+type UserId := UserId(int)
+type Id = UserId
+type Key = Id | '_'
+```
+
+Here `UserId(42)` constructs a value of type `UserId`. Expanding `Id`
+preserves that identity, so `Key` accepts `UserId(42)` and `'_'` but
+rejects a plain `42`.
+
+A constructor takes zero or one value. In `type A := Foo | Bar`,
+`Foo` and `Bar` are two constructors without data. In
+`type A := Wrap(Foo | Bar)`, the single constructor `Wrap` accepts a
+value of either existing type `Foo` or `Bar`.
+
+The [lexer sketch](../shkc/lex.shk) combines these forms.
+
+```shakva
+type LitKind :=
+    | IntLit
+    | StrLit { terminated: bool }
+
+type SpecialToken := Ident | Literal(LitKind)
+type TokenKind = SpecialToken | 'if' | '_'
+```
+
+`StrLit { terminated: false }`
+passes one record. `Literal` takes one `LitKind`. The alias `TokenKind`
+includes `SpecialToken` with its identity intact. In `type Keyword = ...keywords`,
+`...` forms a union of string literal types from a constant list of spellings.
+
 ## Integers
 
-An integer literal has type `Int`. Its precision is arbitrary. For example,
+An integer literal has type `int`. Its precision is arbitrary. For example,
 adding one to `9223372036854775807` gives `9223372036854775808`.
 The compiler and VM may use machine integers whenever they preserve the
 result. Explicit machine integer types are deferred.
 
+## Strings
+
+A `str` is an immutable UTF-8 string. String literals use single quotes.
+Escape a single quote as `\'` and a backslash as `\\`. A double quote
+needs no escape, as in `'He said "hello".'`.
+`''`, `'a'` and `'hello'` all have type `str`. Separate `char` and `byte`
+types and their literals are deferred.
+
+Strings support `==` and `!=`. The ordering operators `<`, `<=`, `>` and
+`>=` are undefined for strings. Iterating over a string yields one `str`
+per Unicode scalar value.
+
+The [lexer sketch](../shkc/lex.shk) uses the following proposed operations:
+
+- `text.byteLen()` returns the length in UTF-8 bytes.
+- `text.scalarAt(pos)` returns `Some(s)` for the single scalar starting at
+  byte offset `pos`, or `None` at the end of the string.
+- `text.sliceBytes(start, end)` returns the substring in `[start, end)`.
+- `text.startsWithAt(spelling, pos)` tests for a prefix at byte offset `pos`.
+- `s.isAsciiDigit()` and `s.isAsciiLetter()` require exactly one ASCII
+  digit or letter respectively. Both return `false` for `''` and `'123'`.
+
+All offsets must lie on UTF-8 scalar boundaries within the string or at its end.
+
 ## Bindings and assignment
 
-`name := value` introduces an immutable binding. Use `mut name := value`
-to allow reassignment. Both simple and compound assignments require a
-mutable binding and evaluate to `Unit`.
+`name := value` introduces a binding. All bindings allow reassignment.
+Both simple and compound assignments evaluate to `Unit`.
 
 Scopes are lexical. An inner block may shadow an outer local binding.
-Assigning to a name always targets the nearest binding, even when that
-binding is immutable and the assignment therefore fails.
+Assignment targets the nearest binding of that name.
 
 ```shakva
-mut count := 0
+count := 0
 if count < 1 {
     count := 10
     println(count)
@@ -32,8 +95,52 @@ println(count)
 This prints `10` and then `0` on separate lines. Replacing the inner
 declaration with `count = 10` would change the outer binding.
 
-Whether an immutable binding permits mutation of a collection's contents
-remains open.
+## Parameters and arguments
+
+An ordinary parameter is a local binding initialized with the argument's
+value. Reassigning it leaves the caller's binding unchanged.
+
+A `ref` parameter aliases the caller's variable for the duration of the call.
+Assignments through the parameter update that variable immediately.
+Write `ref` on the parameter and on each explicit argument passed to it.
+A missing or extra `ref` is a compile-time error. The argument after `ref`
+must name an assignable variable.
+
+```shakva
+add := { ref total, amount =>
+    total += amount
+}
+
+count := 1
+step := 2
+add(ref count, step)
+println(count)
+```
+
+This prints `3`. `add(count, step)` omits the required `ref`, while
+`add(ref count, ref step)` adds one to a value argument. The call
+`add(ref 1, step)` fails because a literal cannot be assigned to.
+
+### Method calls
+
+A call `x.f(args)` passes `x` as the first argument to the free function
+`f`. If the first parameter takes a value, `x.f(args)` means `f(x, args)`.
+If it takes a reference, the receiver must be assignable and the call
+means `f(ref x, args)`. Only the receiver gets an implicit `ref`.
+For the function defined above, `count.add(step)` means `add(ref count, step)`.
+
+In the [lexer sketch](../shkc/lex.shk), `nextToken` forwards its reference
+with `lexer.scanToken()`, equivalent to `scanToken(ref lexer)`. In contrast,
+`lexer.peek()` passes the current value, just like `peek(lexer)`.
+
+### Overload resolution
+
+Overload resolution ignores the passing mode of every parameter, including
+the receiver, and any `ref` markers at the call site. Once a function is
+selected, the compiler checks the call against its parameter modes.
+A mismatch is a compile-time error and never triggers another search.
+
+Which arguments participate in overload resolution remains open.
 
 ## Evaluation order
 
@@ -54,7 +161,7 @@ shadowed, even in a nested scope. For example, `println := 42` is a
 compile-time error at the declaration, even if the program never calls
 `println`.
 
-For an `Int` argument, `print` writes its decimal representation to standard
+For an `int` argument, `print` writes its decimal representation to standard
 output. `println` also writes a trailing newline. Both are functions from
 `std.core`.
 
