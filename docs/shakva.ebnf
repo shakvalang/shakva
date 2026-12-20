@@ -34,6 +34,7 @@ file_item   = type_decl | expr .
 
 type_decl = "type" IDENT ( "=" | ":=" ) type_expr .
 
+(* any, never and unit are built-in type names. In a type, () means unit. *)
 type_expr   = type_atom { "|" type_atom } .
 type_atom   = IDENT | STR_LIT | "..." IDENT | paren_type | tuple_type | record_type .
 paren_type  = "(" type_expr ")" .
@@ -41,6 +42,7 @@ tuple_type  = "(" [ type_expr "," [ type_expr { "," type_expr } [ "," ] ] ] ")" 
 record_type = "{" [ type_field { "," type_field } [ "," ] ] "}" .
 type_field  = IDENT ":" type_expr .
 
+(* A trailing separator preserves the last expression's value. *)
 exprs = expr { ";" expr } [ ";" ] .
 
 expr = assign | bind | or_expr .
@@ -132,7 +134,8 @@ match_arm  = pat [ guard ] "=>" arm_body .
 (* After an arm's =>, a leading "{" opens the arm body. *)
 arm_body   = expr | body .
 
-(* (p) groups a pattern. (p,) matches a one-element tuple.
+(* A bare IDENT tests a visible constant or introduces a binding.
+ * (p) groups a pattern. (p,) matches a one-element tuple.
  * C(p) and C { field: p } retain the nominal constructor name. *)
 pat        = "_" | IDENT | [ "-" ] INT_LIT | STR_LIT | "true" | "false"
            | "(" pat ")" | tuple_pat | record_pat

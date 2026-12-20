@@ -3,6 +3,36 @@
 These rules describe the language alongside the [grammar](shakva.ebnf).
 The [bootstrap plan](bootstrap.md) tracks which features stage0 needs.
 
+## Built-in types
+
+| Type | Values | Static meaning |
+| --- | --- | --- |
+| `any` | All values | Every type is a subtype of `any`. |
+| `never` | No values | `never` is a subtype of every type. |
+| `unit` | Exactly one value, `()` | A computation can finish normally without producing useful data. |
+
+An `any` parameter accepts every value. Operations still require static
+type checking. For example, adding one to the parameter requires proof
+that its current value supports addition, such as a successful `is int`
+test. The union `T | any` is equivalent to `any`, and `T | never` to `T`.
+
+In a type expression, `()` is a synonym for `unit`. In a value expression,
+`()` is the empty tuple. Shakva has no separate `void` type.
+
+`never` can appear anywhere a type is allowed, including as a return type,
+in an alias or as a type argument. A function returning `never` cannot
+return normally. A nominal type can also have no values.
+
+```shakva
+type Impossible = never
+type A := never
+type B := never
+```
+
+`Impossible` names `never`. The constructors of `A` and `B` each require a
+value of type `never`, so neither can produce a value. The two nominal
+types retain distinct identities.
+
 ## Aliases and nominal types
 
 `type A = T` gives an existing type another name. An alias introduces no
@@ -11,6 +41,7 @@ directly.
 
 `type A := T` declares a fresh nominal type with representation `T`.
 The representation determines the constructor, fields and patterns.
+Ordinary nominal declarations introduce no namespace.
 There is no implicit conversion in either direction. Operations on `T`
 do not automatically apply to `A`.
 
@@ -46,10 +77,14 @@ value of the existing union `X | Y`. It declares neither `X` nor `Y`.
 In `type Keyword = ...keywords`, the spread forms a union of string
 literal types from a constant list of spellings.
 
+Syntax for nominal enumerations is deferred. The working proposal allows
+an unambiguous constructor name on its own and requires qualification
+such as `Color.Red` when names conflict. Union aliases remain transparent.
+
 ### Constructors and fields
 
-Parentheses group a single type, value or pattern. A comma makes a
-one-element tuple. The empty tuple `()` represents `Unit`.
+Parentheses group a single type, value or pattern. A trailing comma
+distinguishes a one-element tuple `(x,)` from a grouped value `(x)`.
 
 | Declaration | Construction | Binding pattern | Fields |
 | --- | --- | --- | --- |
@@ -96,12 +131,18 @@ println(p.x)
 This prints `1`. The alias `Coordinates` exposes the record fields to
 `Point`. The nominal boundary at `Point` makes `position.x` invalid.
 
-### Patterns
+## Patterns and matching
 
 Bindings, function parameters, loop variables and match arms use patterns.
 A binding with `:=` must match every possible value of its right-hand side.
-Use `match` when a pattern can fail. A constant such as `IntLit` in a
-pattern tests that value. It introduces no local binding.
+Use `match` when a pattern can fail.
+
+Name resolution determines the meaning of a bare identifier in a pattern.
+A visible constant, including a constructor without data such as `IntLit`,
+tests for that value. Otherwise the identifier binds a fresh variable,
+even if this shadows an outer variable. Capitalization has no effect.
+To compare against an outer variable, bind a different name and use a
+guard. The wildcard `_` matches every value and binds nothing.
 
 Destructuring a nominal value requires its constructor name. For a `Pair`,
 write `Pair(i, s) := pair`. The structural pattern `(i, s) := pair` is a
@@ -114,6 +155,34 @@ type User := { id: UserId, name: str }
 user := User { id: UserId(42), name: 'Alice' }
 User { id: UserId(n), name } := user
 ```
+
+### Exhaustiveness and reachability
+
+`match` tries arms in source order. A guard runs only after its pattern
+matches, with the pattern's bindings in scope. A false guard continues
+to the next arm.
+
+Every `match` must cover all possible values of its scrutinee at that
+point in the program, even when the result is discarded. Missing coverage
+is a compile-time error. A provably unreachable arm produces a warning.
+
+```shakva
+match value {
+    n if n == limit => println(n)
+    _ => {}
+}
+```
+
+Here `limit` is an outer variable. The wildcard covers every value for
+which the guard fails. Moving it to the first arm makes the guarded arm
+unreachable.
+
+A guarded arm can cover only values for which its guard is guaranteed
+to succeed. The first implementation will count only unguarded arms
+toward exhaustiveness, even when two guards are complementary. A later
+specification will define which proofs are required. The plan is to share
+facts about possible values across flow-sensitive typing, match analysis
+and future contracts.
 
 ## Integers
 
@@ -156,9 +225,10 @@ All offsets must lie on UTF-8 scalar boundaries within the string or at its end.
 
 ## Bindings and assignment
 
-`name := value` introduces a binding. Variables bound by `:=` allow
-reassignment, including through named and positional fields.
-Both simple and compound assignments evaluate to `Unit`.
+`name := value` introduces a variable when the pattern binds `name`.
+Variables allow reassignment, including through named and positional fields.
+Bindings, simple assignments and compound assignments all evaluate to
+`()` and have type `unit`.
 
 Scopes are lexical. An inner block may shadow an outer local binding.
 Assignment targets the nearest binding of that name.
@@ -174,6 +244,54 @@ println(count)
 
 This prints `10` and then `0` on separate lines. Replacing the inner
 declaration with `count = 10` would change the outer binding.
+
+## Blocks and function results
+
+On normal completion a block yields its last expression. An empty block
+yields `()`. A trailing semicolon or newline leaves the result unchanged.
+Without an expected result type, infer the result from the reachable
+explicit returns and the value produced on normal completion.
+
+```shakva
+f := { => 42 }
+g := { => 42; }
+h := { => _ := f() }
+```
+
+Both `f` and `g` have type `() -> int`. The wildcard binding in `h`
+evaluates `f()` and discards its result, so `h` has type `() -> unit`.
+
+An explicit `return expr` must supply a value compatible with the function's
+result type. Bare `return` means `return ()`. The transfer expressions
+`return`, `break`, `continue` and `throw` themselves have type `never`.
+A `loop` with no reachable exit also has type `never`.
+For example, the `continue` in the [parser sketch](../shkc/parse.shk)
+exits the `catch` arm without contributing a value to `stmt`.
+
+### Discarding a function result
+
+When a function declares a `unit` result or a lambda is checked against
+a function type returning `unit`, evaluate the final expression for its
+effects and return `()` on normal completion. An explicit `return 42`
+in that body remains a type error.
+
+An already typed function can also be used where a function returning
+`unit` is expected, provided its parameters are compatible. The adapted
+call invokes the original function once, preserves its effects and
+discards the returned value. The original function keeps its type.
+
+For example, suppose `run` expects a callback of type `() -> unit`.
+
+```shakva
+calculate := { => 42 }
+run({ => 42 })
+run(calculate)
+answer := calculate()
+```
+
+Both callbacks yield `()` to `run`. The direct call still yields `42`.
+This rule applies only to function results. Passing `42` to an ordinary
+parameter of type `unit` is a type error.
 
 ## Parameters and arguments
 
@@ -267,8 +385,8 @@ compile-time error at the declaration, even if the program never calls
 `println`.
 
 For an `int` argument, `print` writes its decimal representation to standard
-output. `println` also writes a trailing newline. Both are functions from
-`std.core`.
+output. `println` also writes a trailing newline. Both functions belong to
+`std.core` and return `unit`.
 
 ```shakva
 print(5)
