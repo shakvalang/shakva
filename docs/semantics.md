@@ -3,46 +3,117 @@
 These rules describe the language alongside the [grammar](shakva.ebnf).
 The [bootstrap plan](bootstrap.md) tracks which features stage0 needs.
 
-## Type declarations
+## Aliases and nominal types
 
-`type A = T` gives a type expression another name. An alias introduces no
-value or constructor. A union accepts values of any member directly.
-Alias expansion follows other aliases and stops at nominal types.
+`type A = T` gives an existing type another name. An alias introduces no
+constructor or namespace. A union `A | B` accepts values of either member
+directly.
 
-`type A :=` introduces a fresh nominal type and declares one or more
-constructors. The first `|` is optional. Both `type A := Foo` and
-`type A := | Foo` declare a single constructor `Foo` without data.
+`type A := T` declares a fresh nominal type with representation `T`.
+The representation determines the constructor, fields and patterns.
+There is no implicit conversion in either direction. Operations on `T`
+do not automatically apply to `A`.
 
 ```shakva
-type UserId := UserId(int)
+type UserId := int
 type Id = UserId
 type Key = Id | '_'
+
+id := UserId(42)
+UserId(n) := id
+println(n)
 ```
 
-Here `UserId(42)` constructs a value of type `UserId`. Expanding `Id`
-preserves that identity, so `Key` accepts `UserId(42)` and `'_'` but
-rejects a plain `42`.
+This prints `42`. A `Key` accepts `id` and `'_'` but rejects a plain `42`.
+Adding `1` to `id` is a type error. The pattern extracts the integer, so
+`n + 1` is valid. An ordinary binding `other := id` preserves the type
+`UserId`.
 
-A constructor takes zero or one value. In `type A := Foo | Bar`,
-`Foo` and `Bar` are two constructors without data. In
-`type A := Wrap(Foo | Bar)`, the single constructor `Wrap` accepts a
-value of either existing type `Foo` or `Bar`.
-
-The [lexer sketch](../shkc/lex.shk) combines these forms.
+The [lexer sketch](../shkc/lex.shk) uses aliases to group nominal types.
 
 ```shakva
-type LitKind :=
-    | IntLit
-    | StrLit { terminated: bool }
-
-type SpecialToken := Ident | Literal(LitKind)
-type TokenKind = SpecialToken | 'if' | '_'
+type IntLit := ()
+type FloatLit := ()
+type StrLit := { terminated: bool }
+type LitKind = IntLit | FloatLit | StrLit
+type Literal := LitKind
 ```
 
-`StrLit { terminated: false }`
-passes one record. `Literal` takes one `LitKind`. The alias `TokenKind`
-includes `SpecialToken` with its identity intact. In `type Keyword = ...keywords`,
-`...` forms a union of string literal types from a constant list of spellings.
+`IntLit` and `FloatLit` are distinct even though both have the empty tuple
+as their representation. `LitKind` accepts either directly. `Literal` wraps
+one `LitKind`, as in `Literal(IntLit)`. Likewise, `type A := X | Y` wraps a
+value of the existing union `X | Y`. It declares neither `X` nor `Y`.
+In `type Keyword = ...keywords`, the spread forms a union of string
+literal types from a constant list of spellings.
+
+### Constructors and fields
+
+Parentheses group a single type, value or pattern. A comma makes a
+one-element tuple. The empty tuple `()` represents `Unit`.
+
+| Declaration | Construction | Binding pattern | Fields |
+| --- | --- | --- | --- |
+| `type End := ()` | `End` | `End` | None |
+| `type Id := int` | `Id(42)` | `Id(n)` | None |
+| `type Box := (int,)` | `Box(42)` | `Box(n)` | `.0` |
+| `type Pair := (int, str)` | `Pair(1, 'a')` | `Pair(i, s)` | `.0`, `.1` |
+| `type Point := { x: int, y: int }` | `Point { x: 1, y: 2 }` | `Point { x, y }` | `.x`, `.y` |
+
+A constructor with data is a first-class function. For example,
+`ids := numbers.map(UserId)` applies the constructor to each number.
+A declaration with representation `()` provides a constant value.
+Write `End` in expressions and patterns. Calling `End()` is an error.
+
+A tuple constructor takes one argument per component. Spread a tuple
+explicitly to supply those arguments in order.
+
+```shakva
+type Pair := (int, str)
+args := (1, 'a')
+pair := Pair(...args)
+pair.0 += 1
+Pair(i, s) := pair
+```
+
+Here `i` is `2` and `s` is `'a'`. Passing `Pair(args)` supplies only one
+argument. Record fields are matched by name. Given bindings `x` and `y`,
+`Point { y, x }` means `Point { y: y, x: x }`. Positional initialization
+such as `Point { 1, 2 }` is invalid.
+
+To find the fields of a nominal type, expand aliases in its representation
+and stop at the first nominal type reached.
+
+```shakva
+type Coordinates = { x: int, y: int }
+type Point := Coordinates
+type Position := Point
+
+position := Position(Point { x: 1, y: 2 })
+Position(p) := position
+println(p.x)
+```
+
+This prints `1`. The alias `Coordinates` exposes the record fields to
+`Point`. The nominal boundary at `Point` makes `position.x` invalid.
+
+### Patterns
+
+Bindings, function parameters, loop variables and match arms use patterns.
+A binding with `:=` must match every possible value of its right-hand side.
+Use `match` when a pattern can fail. A constant such as `IntLit` in a
+pattern tests that value. It introduces no local binding.
+
+Destructuring a nominal value requires its constructor name. For a `Pair`,
+write `Pair(i, s) := pair`. The structural pattern `(i, s) := pair` is a
+type error. Similarly, a `Point` requires `Point { x, y }`. The pattern
+`{ x, y }` only matches a structural record. Field patterns can nest.
+
+```shakva
+type UserId := int
+type User := { id: UserId, name: str }
+user := User { id: UserId(42), name: 'Alice' }
+User { id: UserId(n), name } := user
+```
 
 ## Integers
 
@@ -50,6 +121,14 @@ An integer literal has type `int`. Its precision is arbitrary. For example,
 adding one to `9223372036854775807` gives `9223372036854775808`.
 The compiler and VM may use machine integers whenever they preserve the
 result. Explicit machine integer types are deferred.
+
+## Decimal points and field access
+
+A floating-point literal can end in a dot, as in `123.`. A dot immediately
+followed by an identifier start or another dot stays separate. Thus
+`123.f()` calls a method on an integer. Use `(123.).f()` or `123.0.f()`
+for a float. `123..f()` is invalid. After a field selector, the lexer
+reads a decimal integer index, so `pair.0.1` selects two fields.
 
 ## Strings
 
@@ -77,7 +156,8 @@ All offsets must lie on UTF-8 scalar boundaries within the string or at its end.
 
 ## Bindings and assignment
 
-`name := value` introduces a binding. All bindings allow reassignment.
+`name := value` introduces a binding. Variables bound by `:=` allow
+reassignment, including through named and positional fields.
 Both simple and compound assignments evaluate to `Unit`.
 
 Scopes are lexical. An inner block may shadow an outer local binding.
@@ -145,12 +225,13 @@ means `push(inout ctx.errors, e.parseError)`.
 For each call, the compiler must be able to prove that all `inout`
 arguments, including the receiver of a `!` call, are disjoint. Otherwise
 the call is a compile-time error. A variable overlaps itself and all its
-fields. Distinct fields of a record are disjoint.
+fields. Distinct fields of a record or tuple are disjoint.
 
 ```shakva
 swap(inout x, inout x)              # Error
 x.swap!(inout x)                    # Same error
 swap(inout point.x, inout point.y)  # OK
+swap(inout pair.0, inout pair.1)    # OK for a pair of integers
 ```
 
 Ordinary arguments are evaluated by value before the function body runs.

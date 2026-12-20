@@ -21,21 +21,23 @@
  * Non-terminals are in snake_case. Double quotes delimit fixed spellings in this grammar.
  * In Shakva source, STR_LIT uses single quotes, as in 'hello'.
  * 
- * A newline may replace ";" between expressions or match arms.
+ * A newline may replace ";" between file items, expressions or match arms.
  * No newline may precede an infix, binding or assignment operator, or any call suffix.
+ * After a field selector ".", scan decimal digits as INT_LIT even in p.0.1.
+ * Otherwise a decimal point may end a FLOAT_LIT (123.) unless immediately
+ * followed by an identifier start or another dot. Thus 123.f() calls f on
+ * an integer. Write (123.).f() or 123.0.f() for a float. Reject 123..f().
  *)
 
 shakva_file = [ file_item { ";" file_item } [ ";" ] ] .
 file_item   = type_decl | expr .
 
-(* A nominal type declares one or more constructors.
- * The optional leading "|" has no effect on their meaning. *)
-type_decl = "type" IDENT ( "=" type_expr | ":=" enum_body ) .
-enum_body = [ "|" ] enum_ctor { "|" enum_ctor } .
-enum_ctor = IDENT [ "(" type_expr ")" | record_type ] .
+type_decl = "type" IDENT ( "=" | ":=" ) type_expr .
 
 type_expr   = type_atom { "|" type_atom } .
-type_atom   = IDENT | STR_LIT | "..." IDENT | record_type .
+type_atom   = IDENT | STR_LIT | "..." IDENT | paren_type | tuple_type | record_type .
+paren_type  = "(" type_expr ")" .
+tuple_type  = "(" [ type_expr "," [ type_expr { "," type_expr } [ "," ] ] ] ")" .
 record_type = "{" [ type_field { "," type_field } [ "," ] ] "}" .
 type_field  = IDENT ":" type_expr .
 
@@ -43,7 +45,8 @@ exprs = expr { ";" expr } [ ";" ] .
 
 expr = assign | bind | or_expr .
 
-place     = IDENT { "." IDENT } .
+field     = IDENT | INT_LIT .
+place     = IDENT { "." field } .
 assign    = place assign_op expr .
 assign_op = "="
           | "+="
@@ -54,7 +57,7 @@ assign_op = "="
           | "**="
           | "//=" .
 
-bind = IDENT ":=" expr .
+bind = pat ":=" expr .
 
 (* or, and, additive and multiplicative operators associate left. Comparisons chain. *)
 or_expr      = and_expr { "or" and_expr } .
@@ -68,6 +71,9 @@ neg_expr     = "-" neg_expr | power_expr .
 power_expr   = call_expr [ "**" neg_expr ] .
 
 paren_expr = "(" expr ")" .
+tuple_expr = "(" [ expr "," [ expr { "," expr } [ "," ] ] ] ")" .
+record_expr = "{" [ field_init { "," field_init } [ "," ] ] "}" .
+field_init  = IDENT [ ":" expr ] .
 lit_expr   = INT_LIT
            | FLOAT_LIT
            | STR_LIT
@@ -78,6 +84,9 @@ ref_expr   = IDENT .
 
 call_expr = callee call_suffix .
 callee    = paren_expr
+          | tuple_expr
+          | record_expr
+          | IDENT record_expr
           | lit_expr
           | ref_expr
           | lambda_expr
@@ -97,11 +106,13 @@ callee    = paren_expr
  * Parse .name followed by paren_args as a method call. Use (x.name)() to call
  * a field value. The ! in .name!() marks an inout receiver. *)
 call_suffix = { lambda_expr } { postfix { lambda_expr } } .
-postfix     = paren_args | "." IDENT [ [ "!" ] paren_args ] .
+postfix     = paren_args | "." INT_LIT | "." IDENT [ [ "!" ] paren_args ] .
 
 paren_args = "(" [ arg { "," arg } [ "," ] ] ")" .
-arg        = expr | "inout" place .
+arg        = expr | "inout" place | "..." expr .
 
+(* At the outermost depth before a required body or match arms, prefer the
+ * block over a record constructor. Parenthesize the constructor to disambiguate. *)
 body = "{" [ exprs ] "}" .
 
 if_expr     = if_branch { elif_branch } [ else_branch ] .
@@ -111,7 +122,7 @@ else_branch = "else" body .
 
 lambda_expr   = "{" [ lambda_params ] "=>" [ exprs ] "}" .
 lambda_params = lambda_param { "," lambda_param } [ "," ] .
-lambda_param  = [ "inout" ] IDENT .
+lambda_param  = pat | "inout" IDENT .
 
 match_expr = "match" scrutinee "{" match_arms "}" .
 (* At the scrutinee's outermost depth, call_suffix = { postfix }. *)
@@ -121,7 +132,14 @@ match_arm  = pat [ guard ] "=>" arm_body .
 (* After an arm's =>, a leading "{" opens the arm body. *)
 arm_body   = expr | body .
 
-pat   = IDENT | [ "-" ] INT_LIT .
+(* (p) groups a pattern. (p,) matches a one-element tuple.
+ * C(p) and C { field: p } retain the nominal constructor name. *)
+pat        = "_" | IDENT | [ "-" ] INT_LIT | STR_LIT | "true" | "false"
+           | "(" pat ")" | tuple_pat | record_pat
+           | IDENT "(" pat { "," pat } [ "," ] ")" | IDENT record_pat .
+tuple_pat  = "(" [ pat "," [ pat { "," pat } [ "," ] ] ] ")" .
+record_pat = "{" [ field_pat { "," field_pat } [ "," ] ] "}" .
+field_pat  = IDENT [ ":" pat ] .
 guard = "if" expr .
 
 for_expr      = "for" pat "in" expr [ guard ] body .

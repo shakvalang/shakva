@@ -67,23 +67,54 @@ recover := { inout ctx =>
 }
 
 parseStmt := { inout ctx =>
-    if seeingAssign(ctx) {
-        parseAssign(inout ctx)
-    } elif seeingBind(ctx) {
-        parseBind(inout ctx)
-    } elif seeingExpr(ctx) {
-        parseExpr(inout ctx)
-    } 
+    match tryAssignPrefix(inout ctx) {
+        Some((lhs, op)) => return { lhs, op, rhs: parseExpr(inout ctx) }
+        None => {}
+    }
+
+    match tryBindPattern(inout ctx) {
+        Some(lhs) => ({ lhs, rhs: parseExpr(inout ctx) })
+        None => parseExpr(inout ctx)
+    }
 }
 
-parseAssign := { inout ctx =>
-    { lhs: parseIdent(inout ctx), op: parseAssignOp(inout ctx), rhs: parseExpr(inout ctx) }
+# The assignment operator can follow a path such as point.x or pair.0.1.
+tryAssignPrefix := { inout ctx =>
+    probe := ctx
+    try {
+        name := parseIdent(inout probe)
+        fields := []
+        while firstToken(probe).kind == '.' {
+            eat(inout probe)
+            match firstToken(probe).kind {
+                Ident => fields.push!(eat(inout probe))
+                Literal(IntLit) => fields.push!(eat(inout probe))
+                _ => return None
+            }
+        }
+        op := parseAssignOp(inout probe)
+        ctx = probe
+        Some(({ name, fields }, op))
+    } catch e {
+        None
+    }
 }
 
-parseBind := { inout ctx =>
-    lhs := parseIdent(inout ctx)
-    eat(inout ctx) # :=
-    { lhs, rhs: parseExpr(inout ctx) }
+# Point(x, y) can start either a call or a binding. Only commit the
+# pattern and its diagnostics when the next token is :=.
+tryBindPattern := { inout ctx =>
+    probe := ctx
+    pattern := try {
+        parsePat(inout probe)
+    } catch e {
+        return None
+    }
+    if firstToken(probe).kind == ':=' {
+        eat(inout probe)
+        ctx = probe
+        return Some(pattern)
+    }
+    None
 }
 
 parseExpr := { inout ctx => parseExprMinBp(inout ctx, 0) }
@@ -94,14 +125,6 @@ parseExprMinBp := { inout ctx, minBp =>
 
 firstToken := { ctx => ctx.tokens[ctx.pos] }
 
-secondToken := { ctx =>
-    if atEof(ctx) {
-        firstToken(ctx)
-    } else {
-        ctx.tokens[ctx.pos + 1]
-    }
-}
-
 atEof := { ctx => firstToken(ctx).kind == Eof }
 
 seeingSemi := { ctx =>
@@ -111,8 +134,6 @@ seeingSemi := { ctx =>
         _ => false
     }
 }
-
-seeingBind := { ctx => firstToken(ctx).kind == Ident and secondToken(ctx).kind == ':=' }
 
 eat := { inout ctx =>
     token := firstToken(ctx)
