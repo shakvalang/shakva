@@ -1,4 +1,4 @@
-use super::{Integer, Output, Scalar, Statement, StrValue, Value};
+use super::{Boolean, Integer, Output, Scalar, Statement, StrValue, Value};
 use std::fmt::Write;
 
 pub(crate) fn codegen_package(program: &[Statement]) -> String {
@@ -36,6 +36,7 @@ fn string(value: &StrValue) -> String {
 impl Generator {
     fn value(&mut self, value: &Value) -> String {
         match value {
+            Value::Bool(test) => self.boolean(test),
             Value::Int(n) => self.integer(n),
             Value::Str(text) => string(text),
             Value::Scalar(scalar) => self.scalar(scalar),
@@ -50,6 +51,24 @@ impl Generator {
                 let pos = self.integer(pos);
                 format!("scalar_at({text}, {pos})")
             }
+        }
+    }
+
+    fn boolean(&mut self, test: &Boolean) -> String {
+        match test {
+            Boolean::Local(id) => format!("v{id}"),
+            Boolean::AsciiDigit(text) => format!("is_ascii_digit({})", string(text)),
+            Boolean::Less(lhs, rhs) => {
+                let left = self.integer(lhs);
+                let right = self.integer(rhs);
+                format!("({left} < {right})")
+            }
+        }
+    }
+
+    fn bind_scalar(&mut self, binding: Option<usize>, temp: usize) {
+        if let Some(id) = binding {
+            writeln!(self.source, "shk_str v{id} = t{temp};").unwrap();
         }
     }
 
@@ -86,6 +105,7 @@ impl Generator {
                     let rhs = self.value(value);
                     if matches!(stmt, Statement::Bind(..)) {
                         self.source.push_str(match value {
+                            Value::Bool(_) => "int ",
                             Value::Int(_) => "int64_t ",
                             Value::Str(_) | Value::Scalar(_) => "shk_str ",
                         });
@@ -109,8 +129,8 @@ impl Generator {
                 Statement::MatchScalar {
                     scalar,
                     eof,
-                    binding,
-                    body,
+                    guarded,
+                    fallback,
                 } => {
                     let value = self.scalar(scalar);
                     let temp = self.next_temp;
@@ -119,18 +139,25 @@ impl Generator {
                     writeln!(self.source, "if (t{temp}.data == NULL) {{").unwrap();
                     self.block(eof);
                     self.source.push_str("} else {\n");
-                    if let Some(id) = binding {
-                        writeln!(self.source, "shk_str v{id} = t{temp};").unwrap();
+                    // Later guards can trap, so evaluate each only after the previous one fails.
+                    for (test, arm) in guarded {
+                        self.bind_scalar(arm.binding, temp);
+                        let condition = self.boolean(test);
+                        writeln!(self.source, "if ({condition}) {{").unwrap();
+                        self.block(&arm.body);
+                        self.source.push_str("} else {\n");
                     }
-                    self.block(body);
-                    self.source.push_str("}\n");
+                    self.bind_scalar(fallback.binding, temp);
+                    self.block(&fallback.body);
+                    for _ in 0..=guarded.len() {
+                        self.source.push_str("}\n");
+                    }
                 }
-                Statement::While(lhs, rhs, body) => {
+                Statement::While(test, body) => {
                     // Temporaries in the condition must be recomputed on every iteration.
                     self.source.push_str("for (;;) {\n");
-                    let left = self.integer(lhs);
-                    let right = self.integer(rhs);
-                    writeln!(self.source, "if (!({left} < {right})) break;").unwrap();
+                    let condition = self.boolean(test);
+                    writeln!(self.source, "if (!{condition}) break;").unwrap();
                     self.block(body);
                     self.source.push_str("}\n");
                 }

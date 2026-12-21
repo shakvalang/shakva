@@ -1,0 +1,6 @@
+error: expected a method call with no arguments
+  ┌─ digit_argument.shk:1:23
+  │
+1 │ _ := '5'.isAsciiDigit(1)
+  │                       ^
+

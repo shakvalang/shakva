@@ -1,0 +1,6 @@
+error: expected a boolean condition
+  ┌─ guard_type.shk:3:10
+  │
+3 │     c if c.byteLen() => {}
+  │          ^^^^^^^^^^^
+

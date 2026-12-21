@@ -1,0 +1,8 @@
+c := 42
+match '5'.scalarAt(0) {
+    () => println(0)
+    c if c.isAsciiDigit() => println(c.byteLen())
+    _ if 9223372036854775807 + 1 < 2 => println(2)
+    c => println(3)
+}
+println(c)

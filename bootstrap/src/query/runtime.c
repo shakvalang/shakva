@@ -15,6 +15,10 @@ static int64_t checked_add(int64_t a, int64_t b) {
     return a + b;
 }
 
+static int is_ascii_digit(shk_str text) {
+    return text.len == 1 && text.data[0] >= 0x30 && text.data[0] <= 0x39;
+}
+
 static int is_continuation(unsigned char byte) {
     return (byte & 0xc0) == 0x80;
 }

@@ -116,6 +116,12 @@ impl Parser<'_> {
             _ => return Err(Diag::error(span, "expected `()`, a name or `_`")),
         };
         let pat = Spanned { value, span };
+        let guard = if self.current.kind == IfKw {
+            self.bump();
+            Some(self.expr(0, depth)?)
+        } else {
+            None
+        };
         self.require(FArrow, "expected `=>` after pattern")?;
         let body = if self.current.kind == LBrace {
             self.body(depth)?
@@ -128,11 +134,7 @@ impl Parser<'_> {
         };
         Ok(Spanned {
             span: through(span, body.span),
-            value: MatchArm {
-                pat,
-                guard: None,
-                body,
-            },
+            value: MatchArm { pat, guard, body },
         })
     }
 

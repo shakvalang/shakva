@@ -1,0 +1,6 @@
+error: the final scalar arm must be unguarded
+  ┌─ guard_fallback.shk:3:10
+  │
+3 │     c if c.isAsciiDigit() => {}
+  │          ^^^^^^^^^^^^^^^^
+

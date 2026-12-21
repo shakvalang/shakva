@@ -15,7 +15,7 @@ Only run trusted inputs.
 
 Stage0 implements the [Fibonacci subset](docs/bootstrap.md#stage0-scope-for-fibonacci)
 of [Shakva](docs/semantics.md). It also supports [string literals](docs/semantics.md#strings),
-`byteLen()` and `scalarAt(pos)` for the [lexer milestone](docs/bootstrap.md#stage0-scope-for-the-lexer).
+`byteLen()`, `scalarAt(pos)` and `isAsciiDigit()` for the [lexer milestone](docs/bootstrap.md#stage0-scope-for-the-lexer).
 
 ```shakva
 text := 'я🙂'
@@ -25,12 +25,17 @@ println(text.byteLen())  # 6 UTF-8 bytes
 The [cursor example](tests/cli/run/scalar_cursor.shk) uses `loop` and
 `break` to walk a string. At a UTF-8 byte boundary, `scalarAt(pos)` yields
 one scalar as a string or `()` at the end. An invalid offset stops the
-program with a runtime error. Stage0 supports a two-arm `match` statement
-on this result, with `()` first and a name or `_` second.
+program with a runtime error. In a `match` on this result, handle `()` first,
+then use a name or `_` for each scalar arm. Guards run in order until one
+succeeds. The last arm must be unguarded.
 
-Bindings hold integers, strings or `str | unit` results from `scalarAt`.
-They keep their type on reassignment.
-Comparisons are limited to a single integer `<` in a `while` condition.
+The [decimal scanner](tests/cli/run/decimal_digits.shk) uses
+`c if c.isAsciiDigit()` to advance past ASCII digits. The predicate is
+true only for a string containing exactly one digit from `0` through `9`.
+
+Bindings hold integers, booleans, strings or `str | unit` results from
+`scalarAt`. They keep their type on reassignment. Guards and `while`
+conditions take booleans. Stage0 supports a single integer `<` comparison.
 Assignments and calls to `print` and `println` are standalone statements.
 Both output functions take one integer argument.
 

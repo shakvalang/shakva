@@ -1,4 +1,4 @@
-error: stage0 expects two match arms for `str | unit`
+error: stage0 requires a unit arm and a scalar fallback
   ┌─ scalar_missing_arm.shk:1:1
   │
 1 │ match 'a'.scalarAt(0) { () => {} }
