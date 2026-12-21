@@ -24,9 +24,9 @@ type TokenKind = SpecialToken | LitKind | Keyword | Punctuation | '_'
 # input is a source file. pos is a file-relative UTF-8 byte offset.
 # input.span converts [start, end) to global byte positions, including
 # the empty range at EOF. Only file-relative offsets index input.text.
-pub fn newLexer { input => { input, pos: 0, afterDot: false } }
+pub fn newLexer(input) { { input, pos: 0, afterDot: false } }
 
-pub fn nextToken { inout lexer =>
+pub fn nextToken(inout lexer) {
     start := lexer.pos
     kind := lexer.scanToken!()
     # A line break can follow a selector, including after a comment.
@@ -38,8 +38,7 @@ pub fn nextToken { inout lexer =>
     { kind, text, span }
 }
 
-# Every result must belong to TokenKind. Explicit result syntax is open.
-fn scanToken { inout lexer =>
+fn scanToken(inout lexer) -> TokenKind {
     match lexer.peek() {
         () => 'Eof'
         c if c.isNewLine() => {
@@ -64,7 +63,7 @@ fn scanToken { inout lexer =>
     }
 }
 
-fn scanWord { inout lexer =>
+fn scanWord(inout lexer) {
     start := lexer.pos
     lexer.skipWhile!(isXidContinue)
     word := lexer.input.text.sliceBytes(start, lexer.pos)
@@ -78,7 +77,7 @@ fn scanWord { inout lexer =>
     }
 }
 
-fn scanNumber { inout lexer =>
+fn scanNumber(inout lexer) {
     lexer.skipWhile!(isAsciiDigit)
     # Each index in pair.0.1 is an integer, even before another dot.
     if lexer.afterDot {
@@ -106,7 +105,7 @@ fn scanNumber { inout lexer =>
 
 # Stop before a line ending, even after a backslash. The parser checks
 # escapes once while collecting tokens, before any lookahead.
-fn scanString { inout lexer =>
+fn scanString(inout lexer) {
     lexer.pos += 1  # Opening single quote.
     escaped := false
     loop {
@@ -129,7 +128,7 @@ fn scanString { inout lexer =>
     'UnterminatedStrLit'
 }
 
-fn eatSpelling { inout lexer, spelling =>
+fn eatSpelling(inout lexer, spelling) {
     if lexer.input.text.startsWithAt(spelling, lexer.pos) {
         lexer.pos += spelling.byteLen()
         return true
@@ -137,7 +136,7 @@ fn eatSpelling { inout lexer, spelling =>
     false
 }
 
-fn scanPunct { inout lexer, first =>
+fn scanPunct(inout lexer, first) {
     for spelling in punctuation {
         if lexer.eatSpelling!(spelling) {
             return spelling
@@ -148,14 +147,14 @@ fn scanPunct { inout lexer, first =>
     'Unknown'
 }
 
-fn isNewLine { c => c == '\r' or c == '\n' }
-fn isSpace { c => c.isWhiteSpace() and not c.isNewLine() }
-fn isIdentStart { c => c == '_' or c.isXidStart() }
+fn isNewLine(c) { c == '\r' or c == '\n' }
+fn isSpace(c) { c.isWhiteSpace() and not c.isNewLine() }
+fn isIdentStart(c) { c == '_' or c.isXidStart() }
 
 # At a UTF-8 boundary, scalarAt yields one scalar as str or () at EOF.
-fn peek { lexer => lexer.input.text.scalarAt(lexer.pos) }
+fn peek(lexer) -> str | unit { lexer.input.text.scalarAt(lexer.pos) }
 
-fn skipWhile { inout lexer, predicate =>
+fn skipWhile(inout lexer, predicate: (str) -> bool) {
     loop {
         match lexer.peek() {
             () => return

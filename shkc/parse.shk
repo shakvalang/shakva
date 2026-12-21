@@ -1,4 +1,4 @@
-pub fn parseFile { input =>
+pub fn parseFile(input) {
     # Scan once so lookahead never repeats a lexical diagnostic.
     lexer := newLexer(input)
     tokens := []
@@ -28,7 +28,7 @@ pub fn parseFile { input =>
 }
 
 # Check complete literals once, keeping the spelling for the syntax tree.
-fn checkEscapes { input, pos, text, inout errors =>
+fn checkEscapes(input, pos, text, inout errors) {
     escaped := false
     for c in text {
         end := pos + c.byteLen()
@@ -45,11 +45,11 @@ fn checkEscapes { input, pos, text, inout errors =>
     }
 }
 
-fn validEscape { c =>
+fn validEscape(c) {
     c == '\'' or c == '\\' or c == 'n' or c == 'r' or c == 't' or c == '0'
 }
 
-fn lexicalError { kind =>
+fn lexicalError(kind) {
     match kind {
         'Unknown' => 'unknown character'
         'UnterminatedStrLit' => 'unterminated string literal'
@@ -57,7 +57,7 @@ fn lexicalError { kind =>
     }
 }
 
-fn parseFileImpl { inout ctx =>
+fn parseFileImpl(inout ctx) {
     items := []
 
     while not atEof(ctx) {
@@ -93,7 +93,7 @@ fn parseFileImpl { inout ctx =>
     items
 }
 
-fn recover { inout ctx =>
+fn recover(inout ctx) {
     while not atEof(ctx) and not seeingSemi(ctx) {
         eat(inout ctx)
     }
@@ -102,7 +102,7 @@ fn recover { inout ctx =>
     }
 }
 
-fn parseFileItem { inout ctx =>
+fn parseFileItem(inout ctx) {
     match firstToken(ctx).kind {
         'const' => parseConstDecl(inout ctx)
         'type' => parseTypeDecl(inout ctx)
@@ -112,7 +112,7 @@ fn parseFileItem { inout ctx =>
     }
 }
 
-fn parseExpr { inout ctx =>
+fn parseExpr(inout ctx) {
     match tryAssignPrefix(inout ctx) {
         { lhs, op } => return { lhs, op, rhs: parseExpr(inout ctx) }
         () => {}
@@ -128,7 +128,7 @@ type AssignOp = '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '**=' | '//='
 
 # Read a path such as point.x or pair.0.1 without moving the real cursor
 # until the operator confirms the assignment.
-fn tryAssignPrefix { inout ctx =>
+fn tryAssignPrefix(inout ctx) {
     if firstToken(ctx).kind != 'Ident' {
         return ()
     }
@@ -155,7 +155,7 @@ fn tryAssignPrefix { inout ctx =>
 # (x, y) can start either a tuple expression or a binding. tryParsePat
 # returns () on a mismatch. A successful parse returns a pattern node
 # even for the empty tuple. Keep speculative diagnostics local until :=.
-fn tryBindPattern { inout ctx =>
+fn tryBindPattern(inout ctx) {
     probe := { tokens: ctx.tokens, pos: ctx.pos, errors: [] }
     match tryParsePat(inout probe) {
         () => ()
@@ -171,23 +171,23 @@ fn tryBindPattern { inout ctx =>
     }
 }
 
-fn parseExprMinBp { inout ctx, minBp =>
+fn parseExprMinBp(inout ctx, minBp) {
     lhs := parseExprStart(inout ctx)
     # TODO: Extend lhs with operators whose binding power reaches minBp.
     lhs
 }
 
-fn firstToken { ctx => ctx.tokens[ctx.pos] }
+fn firstToken(ctx) { ctx.tokens[ctx.pos] }
 
-fn atEof { ctx => firstToken(ctx).kind == 'Eof' }
+fn atEof(ctx) { firstToken(ctx).kind == 'Eof' }
 
-fn skipNewLines { inout ctx =>
+fn skipNewLines(inout ctx) {
     while firstToken(ctx).kind == 'NewLine' {
         eat(inout ctx)
     }
 }
 
-fn seeingSemi { ctx =>
+fn seeingSemi(ctx) {
     match firstToken(ctx).kind {
         ';' => true
         'NewLine' => true
@@ -195,7 +195,7 @@ fn seeingSemi { ctx =>
     }
 }
 
-fn eat { inout ctx =>
+fn eat(inout ctx) {
     token := firstToken(ctx)
     if token.kind != 'Eof' {
         ctx.pos += 1

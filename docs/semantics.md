@@ -110,7 +110,7 @@ and use a guard. The wildcard `_` matches every value and binds nothing.
 
 ```shakva
 const limit := 10
-fn show { value =>
+fn show(value) {
     match value {
         limit => println(1)
         _ => println(0)
@@ -286,12 +286,41 @@ println(count)
 This prints `10` and then `0` on separate lines. Replacing the inner
 declaration with `count = 10` would change the outer binding.
 
-## Blocks and function results
+## Named functions and function types
 
-The sketches use `fn name { parameters => body }` for named functions.
-The reserved keyword `pub` can precede `fn`, as in
-`pub fn parseFile { input => ... }`. A binding such as `f := { => 42 }`
-introduces a variable initialized with a lambda.
+Declare a named function with `fn name(parameters) -> ResultType { body }`.
+Use `pub fn` for a public function. The result annotation is optional.
+The sketches also omit some parameter types. When parameter types must
+be written remains open.
+
+```shakva
+fn increment(inout n: int) -> unit { n += 1 }
+fn makeAdder(x: int) -> (int) -> int { { y => x + y } }
+fn answer() { 42 }
+```
+
+A lambda uses `{ parameters => body }`. For example, `f := { => 42 }`
+introduces a variable holding a lambda. Both `f` and `answer` have type
+`() -> int`.
+
+A function type lists parameter types in order, followed by `->` and the
+result type. Each parameter's passing mode is part of the type. For example,
+`increment` has type `(inout int) -> unit` and cannot be passed to a
+parameter of type `(int) -> unit`.
+
+| Type | Meaning |
+| --- | --- |
+| `() -> R` | No arguments |
+| `(unit) -> R` | One argument of type `unit` |
+| `(A, B) -> R` | Two arguments |
+| `((A, B)) -> R` | One tuple argument |
+
+The arrow associates to the right and binds less tightly than `|`.
+For example, `makeAdder` has type `(int) -> (int) -> int`. Its result is
+a function of type `(int) -> int`. In `(A) -> B | C` the result is
+`B | C`. Write `((A) -> B) | C` to include the function itself in a union.
+
+## Blocks and function results
 
 On normal completion a block yields its last expression. An empty block
 yields `()`. A trailing semicolon or newline leaves the result unchanged.

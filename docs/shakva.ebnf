@@ -36,10 +36,17 @@ file_item   = const_decl | type_decl | fn_decl | expr .
 
 const_decl = "const" IDENT ":=" expr .
 type_decl  = "type" IDENT "=" type_expr .
-fn_decl    = [ "pub" ] "fn" IDENT lambda_expr .
+fn_decl    = [ "pub" ] "fn" IDENT "(" [ params ] ")" [ "->" type_expr ] body .
+params     = param { "," param } [ "," ] .
+param      = ( pat | "inout" IDENT ) [ ":" type_expr ] .
 
 (* any, never and unit are built-in type names. In a type, () means unit. *)
-type_expr   = type_atom { "|" type_atom } .
+(* -> associates right and binds less tightly than |. *)
+type_expr   = fn_type | union_type .
+fn_type     = "(" [ param_types ] ")" "->" type_expr .
+param_types = param_type { "," param_type } [ "," ] .
+param_type  = [ "inout" ] type_expr .
+union_type  = type_atom { "|" type_atom } .
 type_atom   = IDENT | STR_LIT | "..." IDENT | paren_type | tuple_type | record_type .
 paren_type  = "(" type_expr ")" .
 tuple_type  = "(" [ type_expr "," [ type_expr { "," type_expr } [ "," ] ] ] ")" .
