@@ -1,0 +1,145 @@
+docs/adr/0001-stage0-rust.md
+  s_c1d177bf878ba6::t_7375cb014a6405 9
+bootstrap/src/driver.rs
+  s_c1d177bf878ba6::t_f55ce45218aae5 3
+  s_c1d177bf878ba6::t_5cd4275be1eaef 4,9,18,21-26,42-53,56,66,81,88-89,98,100-113,117
+  s_c1d177bf878ba6::t_9724d200ffabeb 32-41,82-87
+tests/cli/run/tree.stdout
+  s_c1d177bf878ba6::t_ee90e5a24d33ca 1-2
+tests/cli/reject/missing_inout.shk
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-3
+tests/cli/runtime/list_index.stderr
+  s_c1d177bf878ba6::t_bf227144ba89f6 1
+tests/parser/operators.stdout
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-26
+tests/parser/reject.stderr
+  s_c1d177bf878ba6::t_3d0cf327b46385 1-3
+tests/parser/fibonacci.stdout
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-37
+.gitignore
+  s_c1d177bf878ba6::t_b072c236affddb 2-3
+docs/adr/0006-stage0-lowering.md
+  s_c1d177bf878ba6::t_97414c93ffee40 1-29
+docs/bootstrap.md
+  s_c1d177bf878ba6::t_97414c93ffee40 5,28-76
+docs/shakva.ebnf
+  s_c1d177bf878ba6::t_97414c93ffee40 50-51
+tests/README.md
+  s_c1d177bf878ba6::t_97414c93ffee40 36,49-52,54-63
+bootstrap/src/syntax/lexer.rs
+  s_c1d177bf878ba6::t_ed1fd82e7113d1 91-93,100-104
+docs/proposals/nominal-types.md
+  s_c1d177bf878ba6::t_7375cb014a6405 5
+shkc/sketches/parse.shk
+  s_c1d177bf878ba6::t_7375cb014a6405 1-208
+tests/cli/reject/list_element.shk
+  s_c1d177bf878ba6::t_bf227144ba89f6 1
+tests/cli/runtime/list_index.shk
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-2
+tests/parser/control.shk
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-4
+tests/parser/invalid.shk
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-5
+tests/parser/declaration.stdout
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-23
+README.md
+  s_c1d177bf878ba6::t_97414c93ffee40 3-22,56,58
+tests/cli/reject/inout_overlap.stderr
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-6
+bootstrap/src/query/runtime.c
+  s_c1d177bf878ba6::t_9724d200ffabeb 119
+  s_c1d177bf878ba6::t_6a2cfeed50a5a4 41-118,120-134
+  s_c1d177bf878ba6::t_f55ce45218aae5 135-165
+shkc/main.shk
+  s_c1d177bf878ba6::t_79875397bb9699 1-30,37-38,40
+  s_c1d177bf878ba6::t_9724d200ffabeb 31-36,39
+bootstrap/src/syntax/token.rs
+  s_c1d177bf878ba6::t_ed1fd82e7113d1 125
+tests/cli/run/inout_order.shk
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-13
+docs/adr/README.md
+  s_c1d177bf878ba6::t_97414c93ffee40 10
+tests/parser/declaration.shk
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-4
+tests/parser/invalid.stderr
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-5
+tests/tokens.shk
+  s_c1d177bf878ba6::t_7375cb014a6405 1-24
+tests/parser/control.stdout
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-17
+tests/cli/reject/pub_identifier.stderr
+  s_c1d177bf878ba6::t_47055f2656ae87 1
+tests/check_lexer.py
+  s_c1d177bf878ba6::t_52930ac10d4b43 1,5-6,39,71-107,115-116,119-122
+  s_c1d177bf878ba6::t_009506032cce68 108,117-118,127
+tests/cli/run/inout_order.stdout
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-4
+bootstrap/src/query/codegen.rs
+  s_c1d177bf878ba6::t_f55ce45218aae5 5,15,24,35,37,45,47,50,53,59-60,62-63,67-69,71-72,75,86,91-92,94,105,110
+  s_c1d177bf878ba6::t_b87eb5019d6c0d 2,4,6-12,16-21,25-30,36,38-42,48-49,52,54-56,58,64-66,70,76-80,83-85,87-89,96-104,106-107
+  s_c1d177bf878ba6::t_1efed0a754890f 51
+tests/run.py
+  s_c1d177bf878ba6::t_009506032cce68 11,17,20-21,28,38-41,45,76-82,84-88,91-93,99-104,133-137
+  s_c1d177bf878ba6::t_b072c236affddb 6,75,83,89-90,94-98,113-114
+tests/parser/reject.shk
+  s_c1d177bf878ba6::t_3d0cf327b46385 1-3
+shkc/parse.shk
+  s_c1d177bf878ba6::t_762590dae76d4a 1-48,53-57,64-67,69-85,88-102,104-105,107-108,110-111,114-120,133-134,137-164,167-171,173-174,177-179,181-192,194-195,207-220,223-232,234,239,242-260,262-263,270-274,280-282,285-290,292-301,303-314,316-324,326,330-341,343
+  s_c1d177bf878ba6::t_79875397bb9699 344-361,364-376,378-384,387-392,395-399,404-411,416-439,441-473,475-477,479-480,488-523,525,527-532,534-539,542-548,551-565,567-585,587-600,602,605-611,613,616-618,627,629-636
+  s_c1d177bf878ba6::t_9724d200ffabeb 68,121
+  s_c1d177bf878ba6::t_ca1561d7e51a89 49-52,58-63,122-124,126-130,180,235-237,264-269,275-279,315,325,327-329,385-386,619-626
+  s_c1d177bf878ba6::t_3d0cf327b46385 196-202,205,394,400-402,412-415,474,483-487,533
+bootstrap/src/syntax/parse.rs
+  s_c1d177bf878ba6::t_47055f2656ae87 21,75-83,86-198,204,303-307,309-321,323-339,341-350,352-355,357,360-381,383-385,387-393,395-398,401,410,423-459,489,498-499,506-541,543-547,549-552,554,560-564
+  s_c1d177bf878ba6::t_b87eb5019d6c0d 497
+  s_c1d177bf878ba6::t_f55ce45218aae5 84-85,553
+  s_c1d177bf878ba6::t_5cd4275be1eaef 500-504
+  s_c1d177bf878ba6::t_9724d200ffabeb 199
+shkc/sketches/lex.shk
+  s_c1d177bf878ba6::t_7375cb014a6405 1-178
+docs/semantics.md
+  s_c1d177bf878ba6::t_97414c93ffee40 111-119
+  s_c1d177bf878ba6::t_7375cb014a6405 31,41,204,249,260,365,464,466
+tests/cli/reject/missing_inout.stderr
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-6
+tests/cli/reject/list_element.stderr
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-6
+tests/cli/reject/inout_overlap.shk
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-4
+bootstrap/src/query/analyze.rs
+  s_c1d177bf878ba6::t_f55ce45218aae5 9,76,108,111,125,151-153,155-156,173,185,190-191,198,206-210,225,246,256,311
+  s_c1d177bf878ba6::t_5cd4275be1eaef 31-57
+  s_c1d177bf878ba6::t_b87eb5019d6c0d 1,12,16,22,26-28,58,62-75,77-81,84,92-105,107,109-110,112-116,118-124,126-129,136-141,143-150,154,157-161,163-172,174-184,187-188,193,199-200,202-205,214,226,228-229,233,242,249-255,257-293,296-310,313,315-362,365-373,376-390,392,394-397,399,401,403-409,411-418,420-426,429,432-436,438-443,445,448-452,454-463,469,471-489,491-502,504-511,518,520-524,530-532,536-537,539-540,543-544,546-553,555-600,602-603,606-607,609-615,617,620-634,636-637,642,644,647-651,653-655,658,660-667,669-675,677-680,682-717,722-724,726,728,731,738-767,772-777,779-780,783-785,787
+  s_c1d177bf878ba6::t_b072c236affddb 85-88,91,130,133-135,194,197,211
+  s_c1d177bf878ba6::t_9724d200ffabeb 117,201,216-219,230-232,312,512-517,519,525-529,533-535,538,541-542
+  s_c1d177bf878ba6::t_5ec133e3e525d9 314,363-364,374-375,391,393,398,400,402,410,419,427-428,430-431,437,444,446-447,453,464-468,490,503,545,554
+  s_c1d177bf878ba6::t_f855db7b9acf0b 227
+tests/cli/run/tree.shk
+  s_c1d177bf878ba6::t_ee90e5a24d33ca 1-14
+AGENTS.md
+  s_c1d177bf878ba6::t_7375cb014a6405 49
+shkc/lex.shk
+  s_c1d177bf878ba6::t_7375cb014a6405 1,18-19,21-23,25-29,31,34-43,46,48-49,51-58,61-63,65-68,70-73,76-77,80-81,84-89,94-99,101-107,109-116,122-134,136-137
+bootstrap/src/syntax/ast.rs
+  s_c1d177bf878ba6::t_ed1fd82e7113d1 4,9-11,22-29,31-37,39-44,46-51,54-59,65,205,227
+  s_c1d177bf878ba6::t_9724d200ffabeb 21,30,38,45
+  s_c1d177bf878ba6::t_5cd4275be1eaef 7
+tests/parser/operators.shk
+  s_c1d177bf878ba6::t_bf227144ba89f6 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0da8386af52e6a1def7cfff9d1d707efe3399407",
+  "prompts": {},
+  "sessions": {
+    "s_c1d177bf878ba6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298f1-6178-7d22-9868-e0e91a8f506d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
