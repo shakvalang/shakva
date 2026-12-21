@@ -1,0 +1,13 @@
+fn next(inout n: int) -> int {
+    n += 1
+    n
+}
+fn show(a: int, b: int) -> unit {
+    println(a)
+    println(b)
+}
+x := 7
+show(x, next(inout x))
+if true or next(inout x) == 9 { println(x) }
+if false and next(inout x) == 9 { println(0) }
+println(x)

@@ -33,7 +33,7 @@ an expectation.
 ## Lexer examples for bootstrap
 
 [lexer.json](lexer.json) describes the raw output of the
-[Shakva lexer sketch](../shkc/lex.shk). Each entry starts with a token kind
+[Shakva lexer](../shkc/lex.shk). Each entry starts with a token kind
 and its exclusive end offset in UTF-8 bytes. Only `StrLit` has a third item,
 a boolean indicating whether the closing quote was found. For example,
 `["StrLit", 4, false]` ends at byte 4 without a closing quote.
@@ -46,10 +46,18 @@ Include whitespace, comments and one empty EOF token. The parser later
 checks the invalid escape in `'я\q'`. The grammar rules out `123..f()`.
 Both examples have well-defined token boundaries.
 
-Run `python3 tests/check_lexer.py` from the repository root to check the
-grammar's fixed spellings, punctuation prefix order, token names and UTF-8
-boundaries. This static check does not execute the sketch.
+After `cargo build`, run `python3 tests/check_lexer.py` to check the
+grammar's fixed spellings, punctuation prefix order and UTF-8 boundaries.
+It builds [tokens.shk](tokens.shk) with the actual lexer and compares the
+tokens at global offsets 0 and 7, including a second read at EOF.
 
-The CLI runner does not execute this corpus yet. Once stage0 can build
-the lexer, compare its output with these cases at file positions 0 and 7
-and check that another read at EOF returns the same token.
+## Parser examples for bootstrap
+
+The default `python3 tests/run.py` also runs the lexer corpus and builds
+the Shakva parser once with `-o`. [Parser fixtures](parser/) are fed to
+that executable on stdin. The same stream and exit checks apply. The
+Fibonacci AST lives in [parser/fibonacci.stdout](parser/fibonacci.stdout)
+so it can share the input with the execution test. The suite also parses
+the compiler and both sketches through the last top-level item.
+
+Run a single parser case with `python3 tests/run.py tests/parser/operators.shk`.

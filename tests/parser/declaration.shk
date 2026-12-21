@@ -1,0 +1,4 @@
+type Tree = { name: str, children: [Tree] }
+pub fn add(inout t: Tree, child: Tree) -> unit {
+    t.children.push!(child)
+}

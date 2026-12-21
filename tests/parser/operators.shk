@@ -1,0 +1,2 @@
+x := -2 ** 3 ** 4 + 5 * 6
+ok := not a < b <= c and d or e

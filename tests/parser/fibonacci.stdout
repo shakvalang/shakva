@@ -1,0 +1,37 @@
+File 0..110
+  Bind 0..7 :=
+    Pattern 0..1 n
+    IntLit 5..7 10
+  Bind 8..14 :=
+    Pattern 8..9 a
+    IntLit 13..14 0
+  Bind 15..21 :=
+    Pattern 15..16 b
+    IntLit 20..21 1
+  Bind 22..28 :=
+    Pattern 22..23 i
+    IntLit 27..28 0
+  Loop 30..97 while
+    Compare 36..41
+      Ident 36..37 i
+      Operator 38..39 <
+      Ident 40..41 n
+    Body 42..97
+      Bind 48..61 :=
+        Pattern 48..52 next
+        Infix 56..61 +
+          Ident 56..57 a
+          Ident 60..61 b
+      Assign 66..71 =
+        Ident 66..67 a
+        Ident 70..71 b
+      Assign 76..84 =
+        Ident 76..77 b
+        Ident 80..84 next
+      Assign 89..95 +=
+        Ident 89..90 i
+        IntLit 94..95 1
+  Call 99..109
+    Ident 99..106 println
+    Args 106..109
+      Ident 107..108 a

@@ -122,6 +122,7 @@ pub enum TokenKind {
     /* comparison operators */
     /// `==`.
     Eq,
+    Ne,
     /// `<`.
     Lt,
     /// `<=`.

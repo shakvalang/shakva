@@ -6,7 +6,7 @@ Status: accepted
 
 ## Context
 
-The [parser sketch](../../shkc/parse.shk) explores how to write the compiler in Shakva. Running such a parser requires a compiler that can already build it.
+The [parser sketch](../../shkc/sketches/parse.shk) explores how to write the compiler in Shakva. Running such a parser requires a compiler that can already build it.
 
 ## Decision
 

@@ -2,7 +2,7 @@
 
 **Status** — Proposal. The [language specification](../semantics.md) and
 [grammar](../shakva.ebnf) currently support transparent aliases. The
-[lexer](../../shkc/lex.shk) and [parser](../../shkc/parse.shk) use string
+[lexer](../../shkc/sketches/lex.shk) and [parser](../../shkc/sketches/parse.shk) use string
 literal types for token kinds and need no nominal types.
 
 ## Identity and operations

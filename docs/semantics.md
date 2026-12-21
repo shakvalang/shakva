@@ -28,7 +28,7 @@ type another name.
 
 `const name := expr` declares a compile-time constant. The compiler must
 be able to evaluate the initializer at compile time. For example, the
-[lexer](../shkc/lex.shk) uses the constant list `keywords` both to form a
+[lexer](../shkc/sketches/lex.shk) uses the constant list `keywords` both to form a
 type and to recognize words.
 
 ## Aliases and unions
@@ -38,7 +38,7 @@ new type identity, constructor or namespace. A union `A | B` accepts
 values of either member directly. A string literal in a type expression
 denotes the type containing exactly that string.
 
-The [lexer sketch](../shkc/lex.shk) groups token kinds using these rules.
+The [lexer sketch](../shkc/sketches/lex.shk) groups token kinds using these rules.
 
 ```shakva
 type Keyword = ...keywords
@@ -107,6 +107,15 @@ pair.0 += 1
 
 Here `i` is `2` and `s` is `'a'`. Spreading a tuple in a call, as in
 `f(...pair)`, supplies its components as separate arguments in order.
+
+## Lists
+
+`[T]` is the type of a list of elements of type `T`. For example, the
+[parser](../shkc/parse.shk) stores a node's children in a field of type
+`[Node]`. The literal `[]` can take its element type from the expected list
+type. Indexing starts at zero. `xs.len()` counts elements and
+`xs.push!(item)` appends one element to the variable `xs`. Lists follow
+the [value-copy rules](#bindings-and-assignment).
 
 ## Patterns and matching
 
@@ -192,7 +201,7 @@ The first scalar of an identifier must have the [Unicode
 `XID_Start` property](https://www.unicode.org/reports/tr31/) or be `_`.
 Each further scalar must have `XID_Continue`. For example, `_имя` is an
 identifier. A lone `_` is the wildcard. Scan the entire word before
-checking the [reserved keywords](../shkc/lex.shk). Thus `pub` is reserved,
+checking the [reserved keywords](../shkc/sketches/lex.shk). Thus `pub` is reserved,
 while `public`, `ref` and `mut` are identifiers.
 
 Outside literals and comments, CR, LF and CRLF each produce one newline.
@@ -237,7 +246,7 @@ example, `'\0'` occupies four bytes in the source and represents a single
 byte in the string. The lexer stops before a line ending even when a
 backslash precedes it. A missing closing quote produces a `StrLit` with
 `terminated: false`.
-The [parser sketch](../shkc/parse.shk) checks escapes in complete literals
+The [parser sketch](../shkc/sketches/parse.shk) checks escapes in complete literals
 when collecting tokens. In `'я\q'`, the error covers the backslash and
 `q` at byte offsets `[3, 5)` relative to the opening quote.
 
@@ -248,7 +257,7 @@ Strings support `==` and `!=`. The ordering operators `<`, `<=`, `>` and
 `>=` are undefined for strings. Iterating over a string yields one `str`
 per Unicode scalar value.
 
-The [lexer sketch](../shkc/lex.shk) uses the following proposed operations:
+The [lexer sketch](../shkc/sketches/lex.shk) uses the following proposed operations:
 
 - `text.byteLen()` returns the length in UTF-8 bytes.
 - `text.scalarAt(pos)` returns `str | unit`. The result is a string containing
@@ -353,7 +362,7 @@ An explicit `return expr` must supply a value compatible with the function's
 result type. Bare `return` means `return ()`. The transfer expressions
 `return`, `break`, `continue` and `throw` themselves have type `never`.
 A `loop` with no reachable exit also has type `never`.
-For example, the `continue` in the [parser sketch](../shkc/parse.shk)
+For example, the `continue` in the [parser sketch](../shkc/sketches/parse.shk)
 exits the `catch` arm without contributing a value to `item`.
 
 ### Discarding a function result
@@ -452,9 +461,9 @@ The `!` belongs to the call syntax. Both forms look up the name `f`.
 An `inout` receiver requires `!` and a value receiver forbids it.
 Explicit arguments follow the same rules as in a function call.
 
-In the [lexer sketch](../shkc/lex.shk), `lexer.scanString!()` means
+In the [lexer sketch](../shkc/sketches/lex.shk), `lexer.scanString!()` means
 `scanString(inout lexer)`, while `lexer.peek()` means `peek(lexer)`.
-In the [parser sketch](../shkc/parse.shk), `ctx.errors.push!(parseError)`
+In the [parser sketch](../shkc/sketches/parse.shk), `ctx.errors.push!(parseError)`
 means `push(inout ctx.errors, parseError)`.
 
 ### Overlapping arguments

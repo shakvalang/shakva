@@ -1,0 +1,6 @@
+error: expected an inout argument
+  ┌─ missing_inout.shk:3:6
+  │
+3 │ bump(x)
+  │      ^
+

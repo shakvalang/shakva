@@ -18,9 +18,7 @@ pub(crate) fn parse_file(file: &SourceFile, syms: &SymbolInterner) -> Parsed<Sha
         current,
         syms,
     };
-    Ok(ShakvaFile {
-        exprs: parser.sequence(Eof, 0)?,
-    })
+    parser.file()
 }
 
 struct Parser<'a> {
@@ -74,18 +72,136 @@ impl Parser<'_> {
         Ok(self.bump())
     }
 
+    fn take(&mut self, kind: TokenKind) -> bool {
+        if self.current.kind != kind {
+            return false;
+        }
+        self.bump();
+        true
+    }
+
+    fn type_name(&mut self) -> Parsed<TypeName> {
+        let list = self.take(LBracket);
+        let name = self.require(Ident, "expected a type name")?;
+        if list {
+            self.require(RBracket, "expected `]`")?;
+        }
+        Ok(TypeName { name, list })
+    }
+
+    fn record(&mut self) -> Parsed<Record> {
+        let name = self.require(Ident, "expected a record name")?;
+        self.require(Rebind, "expected `=`")?;
+        self.require(LBrace, "expected a record type")?;
+        let mut fields = Vec::new();
+        while self.current.kind != RBrace {
+            let field = self.require(Ident, "expected a field name")?;
+            self.require(Colon, "expected `:`")?;
+            fields.push((field, self.type_name()?));
+            if !self.take(Comma) {
+                break;
+            }
+        }
+        self.require(RBrace, "expected `}`")?;
+        Ok(Record { name, fields })
+    }
+
+    fn function(&mut self) -> Parsed<Function> {
+        let name = self.require(Ident, "expected a function name")?;
+        self.require(LParen, "expected `(`")?;
+        let mut params = Vec::new();
+        while self.current.kind != RParen {
+            let inout = self.take(InoutKw);
+            let name = self.require(Ident, "expected a parameter name")?;
+            self.require(Colon, "stage0 requires a parameter type")?;
+            params.push(Param {
+                name,
+                inout,
+                ty: self.type_name()?,
+            });
+            if !self.take(Comma) {
+                break;
+            }
+        }
+        self.require(RParen, "expected `)`")?;
+        self.require(Arrow, "stage0 requires a result type")?;
+        Ok(Function {
+            name,
+            params,
+            result: self.type_name()?,
+            body: self.body(0)?,
+        })
+    }
+
+    fn file(&mut self) -> Parsed<ShakvaFile> {
+        let mut file = ShakvaFile {
+            records: vec![],
+            functions: vec![],
+            constants: vec![],
+            exprs: vec![],
+        };
+        while self.current.kind != Eof {
+            let start = self.current.span;
+            if self.take(TypeKw) {
+                file.records.push(self.record()?);
+            } else if self.take(ConstKw) {
+                let name = self.require(Ident, "expected a constant name")?;
+                self.require(Bind, "expected `:=`")?;
+                self.require(LBracket, "stage0 requires a constant string list")?;
+                let (items, _) = self.arguments(RBracket, 1)?;
+                file.constants.push((name, items));
+            } else {
+                let public = self.take(PubKw);
+                if self.take(FnKw) {
+                    file.functions.push(self.function()?);
+                } else if public {
+                    return Err(Diag::error(start, "expected `fn` after `pub`"));
+                } else {
+                    file.exprs.push(self.statement(0)?);
+                }
+            }
+            self.separator(Eof)?;
+        }
+        Ok(file)
+    }
+
+    fn separator(&mut self, end: TokenKind) -> Parsed<()> {
+        if !self.take(Semi)
+            && self.current.kind != end
+            && self.current.kind != Eof
+            && !self.current.line_break_before
+        {
+            return Err(Diag::error(self.current.span, "expected a newline or `;`"));
+        }
+        Ok(())
+    }
+
+    fn arguments(&mut self, end: TokenKind, depth: usize) -> Parsed<(Vec<Expr>, Span)> {
+        let mut args = Vec::new();
+        while self.current.kind != end {
+            let start = self.current.span;
+            let inout = end == RParen && self.take(InoutKw);
+            let arg = self.expr(0, depth)?;
+            args.push(if inout {
+                Expr {
+                    span: through(start, arg.span),
+                    kind: ExprKind::InOut(Box::new(arg)),
+                }
+            } else {
+                arg
+            });
+            if !self.take(Comma) {
+                break;
+            }
+        }
+        Ok((args, self.require(end, "expected closing delimiter")?.span))
+    }
+
     fn sequence(&mut self, end: TokenKind, depth: usize) -> Parsed<Vec<Expr>> {
         let mut exprs = Vec::new();
         while self.current.kind != end && self.current.kind != Eof {
             exprs.push(self.statement(depth)?);
-            if self.current.kind == Semi {
-                self.bump();
-            } else if self.current.kind != end
-                && self.current.kind != Eof
-                && !self.current.line_break_before
-            {
-                return Err(Diag::error(self.current.span, "expected a newline or `;`"));
-            }
+            self.separator(end)?;
         }
         Ok(exprs)
     }
@@ -184,62 +300,105 @@ impl Parser<'_> {
                 span: through(start, close.span),
             });
         }
-        if !matches!(self.current.kind, Ident | Wildcard) {
-            return Err(Diag::error(
-                start,
-                "expected a binding, assignment, call, `while`, `loop`, `break` or `match`",
-            ));
+        if self.take(ContinueKw) {
+            return Ok(Expr {
+                kind: ExprKind::Continue,
+                span: start,
+            });
         }
-        let head = self.bump();
-        if self.current.line_break_before {
+        if self.take(ReturnKw) {
+            let expr = if self.current.line_break_before
+                || matches!(self.current.kind, Semi | RBrace | Eof)
+            {
+                None
+            } else {
+                Some(Box::new(self.expr(0, depth + 1)?))
+            };
+            let span = expr.as_ref().map_or(start, |e| through(start, e.span));
+            return Ok(Expr {
+                kind: ExprKind::Return { expr },
+                span,
+            });
+        }
+        if self.take(IfKw) {
+            let cond = Box::new(self.expr(0, depth + 1)?);
+            let body = self.body(depth)?;
+            let mut end = body.span;
+            let if_branch = Spanned {
+                span: through(start, end),
+                value: IfBranch { cond, body },
+            };
+            let mut elif_branches = vec![];
+            while self.take(ElifKw) {
+                let cond = self.expr(0, depth + 1)?;
+                let body = self.body(depth)?;
+                end = body.span;
+                elif_branches.push(Spanned {
+                    span: through(cond.span, end),
+                    value: ElifBranch { cond, body },
+                });
+            }
+            let else_branch = if self.take(ElseKw) {
+                let body = self.body(depth)?;
+                end = body.span;
+                Some(Spanned {
+                    span: end,
+                    value: ElseBranch { body },
+                })
+            } else {
+                None
+            };
+            return Ok(Expr {
+                kind: ExprKind::If {
+                    if_branch,
+                    elif_branches,
+                    else_branch,
+                },
+                span: through(start, end),
+            });
+        }
+        let lhs = if self.current.kind == Wildcard {
+            self.bump();
+            if self.current.kind != Bind {
+                return Err(Diag::error(
+                    self.current.span,
+                    "expected `:=` after wildcard `_`",
+                ));
+            }
+            None
+        } else {
+            Some(self.expr(0, depth)?)
+        };
+        if self.current.line_break_before
+            && matches!(self.current.kind, Bind | Rebind | PlusEq | LParen)
+        {
             return Err(Diag::error(
                 self.current.span,
                 "unexpected newline after name",
             ));
         }
+        if !matches!(self.current.kind, Bind | Rebind | PlusEq) {
+            return Ok(lhs.expect("a wildcard requires a binding"));
+        }
         let op = self.bump();
-        if head.kind == Wildcard && op.kind != Bind {
-            return Err(Diag::error(op.span, "expected `:=` after wildcard `_`"));
-        }
-        if op.kind == LParen {
-            let arg = self.expr(0, depth)?;
-            if self.current.kind == Comma {
-                self.bump();
-            }
-            let close = self.require(RParen, "expected `)` after one argument")?;
-            let callee = Box::new(Expr {
-                kind: ExprKind::Ref(head.sym),
-                span: head.span,
-            });
-            return Ok(Expr {
-                kind: ExprKind::Call {
-                    callee,
-                    args: vec![arg],
-                },
-                span: through(start, close.span),
-            });
-        }
-        if !matches!(op.kind, Bind | Rebind | PlusEq) {
-            return Err(Diag::error(op.span, "expected `:=`, `=`, `+=` or `(`"));
-        }
-        let rhs = Box::new(self.expr(0, depth)?);
-        let end = rhs.span;
+        let rhs = Box::new(self.expr(0, depth + 1)?);
+        let span = through(start, rhs.span);
         let kind = if op.kind == Bind {
-            let pat = Spanned {
-                value: if head.kind == Wildcard {
-                    Pattern::Wildcard
-                } else {
-                    Pattern::Ident(head.sym)
-                },
-                span: head.span,
+            let value = match lhs {
+                None => Pattern::Wildcard,
+                Some(Expr {
+                    kind: ExprKind::Ref(name),
+                    ..
+                }) => Pattern::Ident(name),
+                _ => return Err(Diag::error(start, "expected a binding name")),
             };
-            ExprKind::Bind { pat, init: rhs }
+            ExprKind::Bind {
+                pat: Spanned { value, span: start },
+                init: rhs,
+            }
         } else {
             ExprKind::Assign {
-                name: Spanned {
-                    value: head.sym,
-                    span: head.span,
-                },
+                place: Box::new(lhs.expect("only bindings start with a wildcard")),
                 op: if op.kind == Rebind {
                     AssignOp::Set
                 } else {
@@ -248,10 +407,7 @@ impl Parser<'_> {
                 rhs,
             }
         };
-        Ok(Expr {
-            kind,
-            span: through(start, end),
-        })
+        Ok(Expr { kind, span })
     }
 
     fn expr(&mut self, min_bp: u8, mut depth: usize) -> Parsed<Expr> {
@@ -264,6 +420,43 @@ impl Parser<'_> {
         let token = self.bump();
         let mut span = token.span;
         let kind = match token.kind {
+            TrueKw | FalseKw => ExprKind::Bool(token.kind == TrueKw),
+            NotKw => ExprKind::Prefix {
+                op: Spanned {
+                    value: PrefixOp::Not,
+                    span,
+                },
+                rhs: {
+                    let rhs = self.expr(6, depth + 1)?;
+                    span = through(span, rhs.span);
+                    Box::new(rhs)
+                },
+            },
+            LBracket => {
+                let (args, end) = self.arguments(RBracket, depth + 1)?;
+                span = through(span, end);
+                ExprKind::List(args)
+            }
+            LBrace => {
+                let mut fields = vec![];
+                while self.current.kind != RBrace {
+                    let field = self.require(Ident, "expected a field name")?;
+                    let value = if self.take(Colon) {
+                        self.expr(0, depth + 1)?
+                    } else {
+                        Expr {
+                            kind: ExprKind::Ref(field.sym),
+                            span: field.span,
+                        }
+                    };
+                    fields.push((field, value));
+                    if !self.take(Comma) {
+                        break;
+                    }
+                }
+                span = through(span, self.require(RBrace, "expected `}`")?.span);
+                ExprKind::Record(fields)
+            }
             Ident => ExprKind::Ref(token.sym),
             Wildcard => return Err(Diag::error(span, "wildcard `_` cannot be used as a value")),
             Literal(kind) => ExprKind::LitConst(LitConstData {
@@ -293,8 +486,7 @@ impl Parser<'_> {
         };
         let mut lhs = Expr { kind, span };
         while !self.current.line_break_before {
-            if self.current.kind == Dot {
-                self.bump();
+            if matches!(self.current.kind, Dot | LParen | LBracket) {
                 depth += 1;
                 if depth >= MAX_DEPTH {
                     return Err(Diag::error(
@@ -302,38 +494,74 @@ impl Parser<'_> {
                         "stage0 nesting limit exceeded",
                     ));
                 }
-                let name = self.require(Ident, "expected a method name")?;
-                if self.current.line_break_before {
-                    return Err(Diag::error(
-                        self.current.span,
-                        "unexpected newline after name",
-                    ));
-                }
-                self.require(LParen, "expected `(` after method name")?;
-                let mut args = Vec::new();
-                while self.current.kind != RParen {
-                    args.push(self.expr(0, depth)?);
-                    if self.current.kind != Comma {
-                        break;
+                let start = lhs.span;
+                let (kind, end) = if self.take(Dot) {
+                    let field = self.require(Ident, "expected a field or method name")?;
+                    if self.current.line_break_before && self.current.kind == LParen {
+                        return Err(Diag::error(
+                            self.current.span,
+                            "unexpected newline after name",
+                        ));
                     }
+                    let mutable = !self.current.line_break_before && self.take(Excl);
+                    if !self.current.line_break_before && self.take(LParen) {
+                        let (args, end) = self.arguments(RParen, depth)?;
+                        let receiver = if mutable {
+                            Expr {
+                                span: lhs.span,
+                                kind: ExprKind::InOut(Box::new(lhs)),
+                            }
+                        } else {
+                            lhs
+                        };
+                        (
+                            ExprKind::MethodCall {
+                                receiver: Box::new(receiver),
+                                args,
+                                name: Spanned {
+                                    value: field.sym,
+                                    span: field.span,
+                                },
+                            },
+                            end,
+                        )
+                    } else {
+                        if mutable {
+                            return Err(Diag::error(
+                                self.current.span,
+                                "expected method arguments",
+                            ));
+                        }
+                        (ExprKind::Field(Box::new(lhs), field), field.span)
+                    }
+                } else if self.take(LBracket) {
+                    let index = self.expr(0, depth)?;
+                    let end = self.require(RBracket, "expected `]`")?.span;
+                    (ExprKind::Index(Box::new(lhs), Box::new(index)), end)
+                } else {
                     self.bump();
-                }
-                let close = self.require(RParen, "expected `)` after method arguments")?;
-                lhs = Expr {
-                    span: through(lhs.span, close.span),
-                    kind: ExprKind::MethodCall {
-                        receiver: Box::new(lhs),
-                        args,
-                        name: Spanned {
-                            value: name.sym,
-                            span: name.span,
+                    let (args, end) = self.arguments(RParen, depth)?;
+                    (
+                        ExprKind::Call {
+                            callee: Box::new(lhs),
+                            args,
                         },
-                    },
+                        end,
+                    )
+                };
+                lhs = Expr {
+                    span: through(start, end),
+                    kind,
                 };
                 continue;
             }
             let value = match self.current.kind {
                 Plus => InfixOp::Add,
+                Minus => InfixOp::Sub,
+                Eq => InfixOp::Eq,
+                Ne => InfixOp::Ne,
+                AndKw => InfixOp::And,
+                OrKw => InfixOp::Or,
                 Lt => InfixOp::Lt,
                 _ => break,
             };

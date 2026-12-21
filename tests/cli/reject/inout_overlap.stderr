@@ -1,0 +1,6 @@
+error: overlapping inout arguments
+  ┌─ inout_overlap.shk:4:19
+  │
+4 │ set(inout n, bump(inout n))
+  │                   ^^^^^^^
+

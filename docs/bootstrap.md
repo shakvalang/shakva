@@ -2,7 +2,7 @@
 
 The goal is to run a compiler written in Shakva on Sylva and use it to rebuild itself from source.
 
-The proposed stage0 is a small compiler written in Rust that translates a subset of Shakva into C. A system C compiler builds the resulting program. Start with one Rust crate. Extend the subset when a concrete Shakva source file needs a feature and its behavior can be checked.
+The current stage0 is a small compiler written in Rust that translates a subset of Shakva into C. A system C compiler builds the resulting program. Start with one Rust crate. Extend the subset when a concrete Shakva source file needs a feature and its behavior can be checked.
 
 1. **Run [iterative Fibonacci](../examples/fibonacci.shk) end to end.** One command should translate the example to C, build it, and run it. For `n := 10`, the program must write `55` followed by a newline to standard output.
 2. **Write the lexer and parser in Shakva.** Start with a lexer that stage0 can build. For a given input, check the tokens against an expected sequence. Repeat with the parser and expected syntax trees. Refine the grammar as these programs expose design choices.
@@ -25,20 +25,52 @@ arbitrary precision.
 
 ## Stage0 scope for the lexer
 
-Start with a string literal and a byte count. For example, a program
-containing `println('я🙂'.byteLen())` should print `6` and a newline.
-Use the [proposed string operations](semantics.md#strings) to walk a
-string by scalar, recording byte offsets and stopping at `()`.
+[lex.shk](../shkc/lex.shk) walks UTF-8 scalars, retains original spellings
+and emits byte spans relative to the supplied global base. The executable
+lexer uses a uniform token record. Only string tokens use `terminated`.
+The [original sketch](../shkc/sketches/lex.shk) shows the intended union
+representation.
 
-Then build a small part of [the lexer](../shkc/lex.shk) through stage0.
-Start with a cursor and decimal digits. Add functions, records, mutation
-and other features as the code needs them. Keep the
-[lexer cases](../tests/README.md#lexer-examples-for-bootstrap) independent
-of the compiler that produces the tokens.
+Run `cargo build` then `python3 tests/check_lexer.py` to check the raw
+tokens at bases 0 and 7. The test also checks progress and byte coverage
+on Fibonacci, the compiler sources and both sketches.
 
-Before moving on to the parser, compare raw token kinds, text, spans
-and string termination flags with the expected sequences. Check that the lexer makes progress on
-invalid input, preserves the original bytes and can scan Fibonacci and
-both compiler sketches. The [parser sketch](../shkc/parse.shk) still
-needs declaration, pattern and expression parsing before its syntax
-trees can be checked.
+## Stage0 scope for the parser
+
+[parseFile](../shkc/parse.shk) takes the file text and its global starting
+byte offset. Its result has a `tree` rooted at `File` and an `errors` list.
+Only consume the tree when the list is empty. Each node has a `kind`,
+`text`, `span` and ordered `children: [Node]`. Spelling is preserved,
+including quotes and escapes. For example, an `Infix` node has an operator
+in `text` and two operand children. A `Compare` chain alternates operands
+and operators so the middle operand appears once.
+
+The Shakva parser recognizes declarations, types, patterns, calls, operators
+and control flow, including syntax used only by the
+[earlier parser sketch](../shkc/sketches/parse.shk). It stops descending
+at 96 nested parses and limits successive operators and suffixes. Recovery
+resumes at a line break or semicolon. This is a syntax pass. Name lookup,
+type checking and bytecode generation for this tree are still ahead.
+
+The Rust compiler builds a smaller subset. Supply files in one command.
+Declarations are visible throughout the package and top-level expressions
+execute in file order. Use `-o PATH` to keep the executable. Otherwise
+stage0 runs it immediately.
+
+- Named functions require explicit parameter and result types. They can
+  call one another recursively. Use `return` or a final value expression.
+  Control flow such as `if` and scalar `match` is statement-only in stage0.
+- Declare records before embedding them by value. Stage0 checks record
+  types by declaration and requires an expected type for record and list
+  literals, for example in a function result or argument. It supports
+  one list layer over a named record, `str`, `bool` or `int`. A record may
+  contain a list of itself. Constant tables are lists of string literals.
+- Parameters pass by value unless marked `inout`. A method ending in
+  `!` passes a mutable receiver. Overlapping mutable paths are rejected.
+- The bootstrap runtime provides `readStdin()`, integer and string output,
+  `eprint`, `eprintln` and `exit` (zero for success, nonzero for failure).
+  Input strings and list storage live for the process lifetime. Use a
+  fresh process per file for large inputs.
+
+See the [run commands](../README.md#parse-shakva-with-shakva) and
+[tree tests](../tests/README.md#parser-examples-for-bootstrap).

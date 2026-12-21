@@ -1,7 +1,9 @@
-"""Check the spelling tables and fixture boundaries before stage0 can run lex.shk."""
+"""Check the spelling tables and execute the compiled Shakva lexer."""
 
 import json
 import re
+import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,9 +36,7 @@ def check_tables(sketch, grammar):
     fixed = set(keywords + punctuation + ["_"])
     if required - fixed:
         raise ValueError(f"missing grammar spellings {sorted(required - fixed)}")
-    tags = set()
-    for union in re.findall(r"^type (?:NumberKind|SpecialKind|TokenKind) = (.+)$", sketch, re.MULTILINE):
-        tags.update(re.findall(r"'([^']+)'", union))
+    tags = {"IntLit", "FloatLit", "StrLit", "Comment", "WS", "NewLine", "Ident", "Unknown"}
     return fixed, tags
 
 
@@ -68,15 +68,60 @@ def check_case(case, fixed, tags):
         raise ValueError(f"uncovered bytes starting at {start} in {source!r}")
 
 
-def main():
+def check_output(exe, source, tokens=None):
+    data = subprocess.run([exe], input=source, capture_output=True, check=True, timeout=10).stdout
+    offset = 0
+    for base in (0, 7):
+        pos = base
+        actual = []
+        while True:
+            fields = []
+            for _ in range(4):
+                stop = data.index(b" ", offset)
+                fields.append(data[offset:stop])
+                offset = stop + 1
+            kind = fields[0].decode()
+            start, end, terminated = map(int, fields[1:])
+            if start != pos or not start <= end <= base + len(source):
+                raise ValueError(f"bad span {fields} at {pos}")
+            if (kind == "Eof") != (start == end):
+                raise ValueError(f"no progress or nonempty EOF at {fields}")
+            spelling = source[start-base:end-base] + b"\n"
+            if not data.startswith(spelling, offset):
+                raise ValueError(f"wrong spelling for {fields}")
+            offset += len(spelling)
+            pos = end
+            entry = [kind, end-base]
+            if kind == "StrLit":
+                entry.append(bool(terminated))
+            if actual and actual[-1][0] == "Eof":
+                if entry != ["Eof", len(source)]:
+                    raise ValueError(f"unstable EOF {fields}")
+                break
+            actual.append(entry)
+        if tokens is not None and actual != tokens:
+            raise ValueError(f"{source!r} at {base}: expected {tokens}, got {actual}")
+    if offset != len(data):
+        raise ValueError("unexpected trailing tokens")
+
+
+def check_lexer(compiler):
     sketch = (ROOT / "shkc/lex.shk").read_text(encoding="utf-8")
     grammar = (ROOT / "docs/shakva.ebnf").read_text(encoding="utf-8")
     fixed, tags = check_tables(sketch, grammar)
     cases = json.loads((ROOT / "tests/lexer.json").read_text(encoding="utf-8"))
     for case in cases:
         check_case(case, fixed, tags)
+    with tempfile.TemporaryDirectory() as directory:
+        exe = Path(directory) / "tokens"
+        subprocess.run([compiler, "shkc/lex.shk", "tests/tokens.shk", "-o", exe],
+                       cwd=ROOT, check=True, timeout=30)
+        for case in cases:
+            check_output(exe, case["source"].encode(), case["tokens"])
+        for path in [ROOT / "examples/fibonacci.shk", *ROOT.glob("shkc/**/*.shk")]:
+            check_output(exe, path.read_bytes())
     print(f"Checked {len(fixed)} fixed spellings and {len(cases)} lexer fixtures")
 
 
 if __name__ == "__main__":
-    main()
+    check_lexer(ROOT / "target/debug/shkc")

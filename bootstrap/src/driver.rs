@@ -1,12 +1,12 @@
 use crate::{
     ci::{CompilerInstance, Config, run_ci},
-    query::{analyze_package, codegen_package},
-    source_file::{SourceFile, Span},
+    query::compile_package,
+    source_file::Span,
 };
 use clap::Parser;
 use codespan_reporting::{
     diagnostic::{Diagnostic, Label},
-    files::SimpleFile,
+    files::SimpleFiles,
     term,
 };
 use std::{
@@ -15,28 +15,45 @@ use std::{
     process::{Command, ExitCode},
 };
 
-/// Compile a Shakva source file to C and run it.
+/// Compile Shakva files as one package and run it.
 #[derive(Debug, Parser)]
 pub struct Args {
-    /// Input source file.
-    input: PathBuf,
+    /// Source files in execution order.
+    #[arg(required = true)]
+    input: Vec<PathBuf>,
+    /// Save an executable instead of running it.
+    #[arg(short)]
+    output: Option<PathBuf>,
 }
 
 /// Returns failure if compilation or execution fails.
 pub fn run(args: Args) -> ExitCode {
     run_ci(Config {}, |ci| {
-        let file = match ci.sm.load(&args.input) {
-            Ok(file) => file,
-            Err(error) => {
-                eprintln!("error: {error}");
-                return ExitCode::FAILURE;
-            }
-        };
-        let Some(program) = analyze_package(ci, &file) else {
-            report_errors(ci, &file);
+        if let Some(output) = &args.output
+            && let Ok(dest) = output.canonicalize()
+            && args
+                .input
+                .iter()
+                .any(|p| p.canonicalize().is_ok_and(|src| src == dest))
+        {
+            eprintln!("error: executable would overwrite a source file");
+            return ExitCode::FAILURE;
+        }
+        let mut files = vec![];
+        for path in &args.input {
+            files.push(match ci.sm.load(path) {
+                Ok(file) => file,
+                Err(error) => {
+                    eprintln!("error: {error}");
+                    return ExitCode::FAILURE;
+                }
+            });
+        }
+        let Some(program) = compile_package(ci, &files) else {
+            report_errors(ci);
             return ExitCode::FAILURE;
         };
-        match build_and_run(&codegen_package(&program)) {
+        match build_and_run(&program, args.output) {
             Ok(code) => code,
             Err(error) => {
                 eprintln!("error: {error}");
@@ -46,7 +63,7 @@ pub fn run(args: Args) -> ExitCode {
     })
 }
 
-fn build_and_run(source: &str) -> io::Result<ExitCode> {
+fn build_and_run(source: &str, output: Option<PathBuf>) -> io::Result<ExitCode> {
     let dir = tempfile::tempdir()?;
     let c_file = dir.path().join("main.c");
     let exe = dir.path().join("program");
@@ -61,6 +78,15 @@ fn build_and_run(source: &str) -> io::Result<ExitCode> {
     if !status.success() {
         return Err(io::Error::other(format!("cc failed with {status}")));
     }
+    if let Some(output) = output {
+        // Publish only a complete executable, even across filesystems.
+        let staged = tempfile::NamedTempFile::new_in(
+            output.parent().unwrap_or_else(|| std::path::Path::new(".")),
+        )?;
+        fs::copy(exe, staged.path())?;
+        staged.persist(output)?;
+        return Ok(ExitCode::SUCCESS);
+    }
     let status = Command::new(exe).status()?;
     Ok(if status.success() {
         ExitCode::SUCCESS
@@ -69,20 +95,26 @@ fn build_and_run(source: &str) -> io::Result<ExitCode> {
     })
 }
 
-fn report_errors(ci: &CompilerInstance, file: &SourceFile) {
-    let input = SimpleFile::new(file.path.to_string_lossy(), file.text.as_str());
-    let range = |span: Span| {
-        let local = file
-            .local_span(span)
-            .expect("all diagnostics refer to the single input file");
-        usize::from(local.lo())..usize::from(local.hi())
-    };
+fn report_errors(ci: &CompilerInstance) {
     for diag in ci.dctx.accumulated() {
-        let mut labels = vec![Label::primary((), range(diag.primary_span))];
+        let mut input = SimpleFiles::new();
+        let mut ids = std::collections::HashMap::new();
+        let mut label = |span: Span, style| {
+            let (file, local) = ci
+                .sm
+                .resolve_span(span)
+                .expect("diagnostic spans refer to registered sources");
+            let id = *ids
+                .entry(file.path.clone())
+                .or_insert_with(|| input.add(file.path.display().to_string(), file.text.clone()));
+            Label::new(style, id, usize::from(local.lo())..usize::from(local.hi()))
+        };
+        use codespan_reporting::diagnostic::LabelStyle;
+        let mut labels = vec![label(diag.primary_span, LabelStyle::Primary)];
         labels.extend(
             diag.labels
                 .into_iter()
-                .map(|label| Label::secondary((), range(label.span)).with_message(label.msg)),
+                .map(|l| label(l.span, LabelStyle::Secondary).with_message(l.msg)),
         );
         let diagnostic = Diagnostic::error()
             .with_message(diag.msg)

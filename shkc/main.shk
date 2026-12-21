@@ -1,0 +1,40 @@
+fn dump(tree: Node, depth: int) -> unit {
+    i := 0
+    while i < depth {
+        print('  ')
+        i += 1
+    }
+    print(tree.kind)
+    print(' ')
+    print(tree.span.start)
+    print('..')
+    print(tree.span.end)
+    if tree.text != '' {
+        print(' ')
+        print(tree.text)
+    }
+    println('')
+    i = 0
+    while i < tree.children.len() {
+        dump(tree.children[i], depth + 1)
+        i += 1
+    }
+}
+
+parsed := parseFile(readStdin(), 0)
+if parsed.errors.len() == 0 {
+    dump(parsed.tree, 0)
+} else {
+    i := 0
+    while i < parsed.errors.len() {
+        error := parsed.errors[i]
+        eprint('error ')
+        eprint(error.span.start)
+        eprint('..')
+        eprint(error.span.end)
+        eprint(' ')
+        eprintln(error.message)
+        i += 1
+    }
+    exit(1)
+}

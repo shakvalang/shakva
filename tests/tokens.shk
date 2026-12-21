@@ -1,0 +1,24 @@
+# Length framing preserves newlines and NUL bytes in the original spelling.
+fn dump(token: Token) -> unit {
+    print(token.kind)
+    print(' ')
+    print(token.span.start)
+    print(' ')
+    print(token.span.end)
+    if token.terminated { print(' 1 ') } else { print(' 0 ') }
+    println(token.text)
+}
+
+fn scan(input: str, base: int) -> unit {
+    lexer := newLexer(input, base)
+    loop {
+        token := lexer.nextToken!()
+        dump(token)
+        if token.kind == 'Eof' { break }
+    }
+    dump(lexer.nextToken!())
+}
+
+input := readStdin()
+scan(input, 0)
+scan(input, 7)

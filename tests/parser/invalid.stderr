@@ -1,0 +1,5 @@
+error 3..5 unknown escape sequence
+error 23..27 unknown character
+error 28..41 unterminated string literal
+error 11..12 expected an identifier
+error 21..22 expected an expression

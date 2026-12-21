@@ -1,3 +1,4 @@
+use super::codegen::{Element, Generator, Type, Value, literal};
 use crate::{
     ci::CompilerInstance,
     diag::Diag,
@@ -5,404 +6,784 @@ use crate::{
     symbol::{Symbol, SymbolInterner},
     syntax::*,
 };
+use Type::*;
 use std::collections::HashMap;
 
-pub(crate) enum Statement {
-    Bind(usize, Value),
-    Discard(Value),
-    Assign(usize, Value),
-    Print(Output, Integer),
-    Break,
-    Loop(Vec<Statement>),
-    MatchScalar {
-        scalar: Scalar,
-        eof: Vec<Statement>,
-        guarded: Vec<(Boolean, ScalarArm)>,
-        fallback: ScalarArm,
-    },
-    While(Boolean, Vec<Statement>),
-}
-
-pub(crate) struct ScalarArm {
-    pub(super) binding: Option<usize>,
-    pub(super) body: Vec<Statement>,
-}
-
-pub(crate) enum Boolean {
-    Local(usize),
-    AsciiDigit(StrValue),
-    Less(Integer, Integer),
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Type {
-    Bool,
-    Int,
-    Str,
-    Scalar,
-}
-
-pub(crate) enum Value {
-    Bool(Boolean),
-    Int(Integer),
-    Str(StrValue),
-    Scalar(Scalar),
-}
-
-// The lexer distinguishes a single scalar from unit at EOF.
-pub(crate) enum Scalar {
-    At(StrValue, Integer),
-    Local(usize),
-}
-
-impl Value {
-    fn ty(&self) -> Type {
-        match self {
-            Self::Bool(_) => Type::Bool,
-            Self::Int(_) => Type::Int,
-            Self::Str(_) => Type::Str,
-            Self::Scalar(_) => Type::Scalar,
-        }
-    }
-}
-
-pub(crate) enum StrValue {
-    Literal(String),
-    Local(usize),
-}
-
-pub(crate) enum Integer {
-    ByteLen(StrValue),
-    Literal(i64),
-    Local(usize),
-    Add(Box<Integer>, Box<Integer>),
-}
-
-pub(crate) enum Output {
-    Print,
-    Println,
-}
-
-fn core(name: &str) -> Option<Output> {
-    match name {
-        "print" => Some(Output::Print),
-        "println" => Some(Output::Println),
-        _ => None,
-    }
-}
+type Checked<T> = Result<T, Diag>;
 
 struct Binding {
     ty: Type,
-    id: usize,
+    code: String,
     declaration: Span,
 }
 
 struct Analyzer<'a> {
     syms: &'a SymbolInterner,
+    file: &'a ShakvaFile,
     scopes: Vec<HashMap<Symbol, Binding>>,
     next_id: usize,
     loop_depth: usize,
+    result: Option<Type>,
+    reserved: Vec<String>,
+    out: Generator,
 }
 
-pub(crate) fn analyze_package(ci: &CompilerInstance, file: &SourceFile) -> Option<Vec<Statement>> {
-    let mut analyzer = Analyzer {
-        syms: &ci.syms,
-        scopes: Vec::new(),
-        next_id: 0,
-        loop_depth: 0,
-    };
-    match parse_file(file, &ci.syms).and_then(|file| analyzer.block(&file.exprs)) {
-        Ok(program) => Some(program),
-        Err(error) => {
-            ci.dctx.accumulate(error);
-            None
-        }
-    }
+pub(crate) fn compile_package(
+    ci: &CompilerInstance,
+    files: &[std::sync::Arc<SourceFile>],
+) -> Option<String> {
+    let result = files
+        .iter()
+        .try_fold(ShakvaFile::default(), |mut package, source| {
+            let file = parse_file(source, &ci.syms)?;
+            package.records.extend(file.records);
+            package.functions.extend(file.functions);
+            package.constants.extend(file.constants);
+            package.exprs.extend(file.exprs);
+            Ok(package)
+        })
+        .and_then(|file| {
+            Analyzer {
+                syms: &ci.syms,
+                file: &file,
+                scopes: vec![],
+                next_id: 0,
+                loop_depth: 0,
+                result: None,
+                reserved: vec![],
+                out: Generator::default(),
+            }
+            .compile()
+        });
+    result.map_err(|error| ci.dctx.accumulate(error)).ok()
 }
 
 impl Analyzer<'_> {
-    fn lookup(&self, name: Symbol, span: Span) -> Result<&Binding, Diag> {
-        self.scopes
+    fn resolve(&self, name: &TypeName) -> Checked<Type> {
+        let text = self.syms.spelling(name.name.sym);
+        let element = match text.as_str() {
+            "int" => Element::Int,
+            "str" => Element::Str,
+            "bool" => Element::Bool,
+            "unit" if !name.list => return Ok(Unit),
+            _ => Element::Record(
+                self.file
+                    .records
+                    .iter()
+                    .position(|r| r.name.sym == name.name.sym)
+                    .ok_or_else(|| Diag::error(name.name.span, format!("unknown type `{text}`")))?,
+            ),
+        };
+        Ok(if name.list {
+            List(element)
+        } else {
+            element.item()
+        })
+    }
+
+    fn compile(mut self) -> Checked<String> {
+        self.declarations()?;
+        self.functions()?;
+        self.main_body()?;
+        Ok(self.out.finish())
+    }
+
+    fn declarations(&mut self) -> Checked<()> {
+        let mut names = HashMap::new();
+        for token in self
+            .file
+            .records
             .iter()
-            .rev()
-            .find_map(|scope| scope.get(&name))
-            .ok_or_else(|| {
-                let text = self.syms.spelling(name);
-                if core(&text).is_some() {
-                    Diag::error(span, "expected an integer, found a function")
+            .map(|r| r.name)
+            .chain(self.file.functions.iter().map(|f| f.name))
+            .chain(self.file.constants.iter().map(|(name, _)| *name))
+        {
+            self.check_name(token.sym, token.span)?;
+            if let Some(previous) = names.insert(token.sym, token.span) {
+                return Err(Diag::error(token.span, "duplicate declaration")
+                    .label(previous, "first declared here"));
+            }
+        }
+        for (i, record) in self.file.records.iter().enumerate() {
+            self.out.line("typedef struct {");
+            if record.fields.is_empty() {
+                self.out.line("int unused;");
+            }
+            for (j, (field, name)) in record.fields.iter().enumerate() {
+                if record.fields[..j].iter().any(|(f, _)| f.sym == field.sym) {
+                    return Err(Diag::error(field.span, "duplicate field"));
+                }
+                let ty = self.resolve(name)?;
+                if matches!(ty, Record(id) if id >= i) {
+                    return Err(Diag::error(
+                        name.name.span,
+                        "stage0 requires nested records to be defined first",
+                    ));
+                }
+                self.out.line(format!("{} f{j};", ty.c()));
+            }
+            self.out.line(format!("}} R{i};"));
+        }
+        for i in 0..self.file.constants.len() {
+            self.out.line(format!("static list k{i};"));
+        }
+        Ok(())
+    }
+
+    fn functions(&mut self) -> Checked<()> {
+        // Emit prototypes first so mutually recursive parser functions can
+        // call one another in either source order.
+        let mut signatures = vec![];
+        for (id, f) in self.file.functions.iter().enumerate() {
+            let mut params = vec![];
+            for (i, p) in f.params.iter().enumerate() {
+                let pointer = if p.inout { "*" } else { "" };
+                params.push(format!("{} {pointer}p{i}", self.resolve(&p.ty)?.c()));
+            }
+            if params.is_empty() {
+                params.push("void".into());
+            }
+            let signature = format!(
+                "static {} fn{id}({})",
+                self.resolve(&f.result)?.c(),
+                params.join(", ")
+            );
+            self.out.line(format!("{signature};"));
+            signatures.push(signature);
+        }
+        for (f, signature) in self.file.functions.iter().zip(signatures) {
+            self.out.line(format!("{signature} {{"));
+            self.scopes.push(HashMap::new());
+            for (i, p) in f.params.iter().enumerate() {
+                let code = if p.inout {
+                    format!("(*p{i})")
                 } else {
-                    Diag::error(span, format!("unknown name `{text}`"))
-                }
-            })
-    }
-
-    fn integer(&self, expr: &Expr) -> Result<Integer, Diag> {
-        match self.value(expr)? {
-            Value::Int(n) => Ok(n),
-            Value::Bool(_) => Err(Diag::error(
-                expr.span,
-                "expected an integer, found a boolean",
-            )),
-            Value::Scalar(_) => Err(Diag::error(
-                expr.span,
-                "expected an integer, found `str | unit`",
-            )),
-            Value::Str(_) => Err(Diag::error(
-                expr.span,
-                "expected an integer, found a string",
-            )),
-        }
-    }
-
-    fn boolean(&self, expr: &Expr) -> Result<Boolean, Diag> {
-        match self.value(expr)? {
-            Value::Bool(test) => Ok(test),
-            _ => Err(Diag::error(expr.span, "expected a boolean condition")),
-        }
-    }
-
-    fn value(&self, expr: &Expr) -> Result<Value, Diag> {
-        match &expr.kind {
-            ExprKind::LitConst(data) if matches!(data.kind, LitConstKind::Str { .. }) => {
-                Ok(Value::Str(StrValue::Literal(self.syms.spelling(data.sym))))
-            }
-            ExprKind::LitConst(data) => self
-                .syms
-                .spelling(data.sym)
-                .parse()
-                .map(Integer::Literal)
-                .map(Value::Int)
-                .map_err(|_| {
-                    Diag::error(
-                        expr.span,
-                        "integer literal exceeds the stage0 signed 64-bit limit",
-                    )
-                }),
-            ExprKind::Ref(name) => {
-                let binding = self.lookup(*name, expr.span)?;
-                Ok(match binding.ty {
-                    Type::Scalar => Value::Scalar(Scalar::Local(binding.id)),
-                    Type::Bool => Value::Bool(Boolean::Local(binding.id)),
-                    Type::Int => Value::Int(Integer::Local(binding.id)),
-                    Type::Str => Value::Str(StrValue::Local(binding.id)),
-                })
-            }
-            ExprKind::Paren { inner } => self.value(inner),
-            ExprKind::MethodCall {
-                receiver,
-                name,
-                args,
-            } => {
-                let method = self.syms.spelling(name.value);
-                let string = || {
-                    let Value::Str(text) = self.value(receiver)? else {
-                        return Err(Diag::error(
-                            receiver.span,
-                            format!("`{method}` requires a string"),
-                        ));
-                    };
-                    Ok(text)
+                    format!("p{i}")
                 };
-                match (method.as_str(), args.as_slice()) {
-                    ("byteLen", []) => Ok(Value::Int(Integer::ByteLen(string()?))),
-                    ("isAsciiDigit", []) => Ok(Value::Bool(Boolean::AsciiDigit(string()?))),
-                    ("byteLen" | "isAsciiDigit", [first, ..]) => Err(Diag::error(
-                        first.span,
-                        "expected a method call with no arguments",
-                    )),
-                    ("scalarAt", [pos]) => {
-                        Ok(Value::Scalar(Scalar::At(string()?, self.integer(pos)?)))
-                    }
-                    ("scalarAt", _) => {
-                        Err(Diag::error(expr.span, "`scalarAt` expects one byte offset"))
-                    }
-                    _ => Err(Diag::error(name.span, format!("unknown method `{method}`"))),
-                }
+                self.declare(p.name.sym, p.name.span, self.resolve(&p.ty)?, code)?;
             }
-            ExprKind::Infix { lhs, op, rhs } if matches!(op.value, InfixOp::Lt) => Ok(Value::Bool(
-                Boolean::Less(self.integer(lhs)?, self.integer(rhs)?),
-            )),
-            ExprKind::Infix { lhs, op, rhs } if matches!(op.value, InfixOp::Add) => Ok(Value::Int(
-                Integer::Add(Box::new(self.integer(lhs)?), Box::new(self.integer(rhs)?)),
-            )),
-            _ => Err(Diag::error(expr.span, "expected an integer expression")),
+            let ty = self.resolve(&f.result)?;
+            self.result = Some(ty);
+            let mut body = f.body.value.exprs.as_slice();
+            let tail = if ty != Unit {
+                let Some((last, rest)) = body.split_last() else {
+                    return Err(Diag::error(f.body.span, "missing function result"));
+                };
+                body = rest;
+                Some(last)
+            } else {
+                None
+            };
+            for expr in body {
+                self.statement(expr)?;
+            }
+            if let Some(last) = tail {
+                if matches!(last.kind, ExprKind::Return { .. }) {
+                    self.statement(last)?;
+                } else {
+                    let result = self.expect(last, ty)?;
+                    self.out.line(format!("return {result};"));
+                }
+            } else {
+                self.out.line("return 0;");
+            }
+            self.scopes.pop();
+            self.out.line("}");
         }
+        self.result = None;
+        Ok(())
     }
 
-    fn block(&mut self, exprs: &[Expr]) -> Result<Vec<Statement>, Diag> {
-        self.scopes.push(HashMap::new());
-        let result = exprs.iter().map(|expr| self.statement(expr)).collect();
-        self.scopes.pop();
-        result
+    fn main_body(&mut self) -> Checked<()> {
+        self.out.line("int main(void) {");
+        for (i, (_, items)) in self.file.constants.iter().enumerate() {
+            for item in items {
+                if !matches!(&item.kind, ExprKind::LitConst(d) if matches!(d.kind, LitConstKind::Str { .. }))
+                {
+                    return Err(Diag::error(item.span, "expected a constant string"));
+                }
+                let s = self.expect(item, Str)?;
+                self.out.line(format!("push(&k{i}, &{s}, sizeof {s});"));
+            }
+        }
+        self.block(&self.file.exprs)?;
+        self.out.line("return 0;\n}");
+        Ok(())
     }
 
-    fn declare(&mut self, name: Symbol, span: Span, ty: Type) -> Result<usize, Diag> {
+    fn check_name(&self, name: Symbol, span: Span) -> Checked<()> {
         let text = self.syms.spelling(name);
-        if core(&text).is_some() {
+        if matches!(
+            text.as_str(),
+            "print" | "println" | "eprint" | "eprintln" | "readStdin" | "exit"
+        ) {
             return Err(Diag::error(
                 span,
                 format!("cannot shadow `std.core.{text}`"),
             ));
         }
-        let scope = self
-            .scopes
-            .last_mut()
-            .expect("statements belong to a block");
+        Ok(())
+    }
+
+    fn declare(&mut self, name: Symbol, span: Span, ty: Type, code: String) -> Checked<()> {
+        self.check_name(name, span)?;
+        if self.file.constants.iter().any(|(t, _)| t.sym == name) {
+            return Err(Diag::error(span, "cannot bind a visible constant"));
+        }
+        let scope = self.scopes.last_mut().expect("bindings belong to a scope");
         if let Some(previous) = scope.get(&name) {
             return Err(Diag::error(span, "duplicate binding in this scope")
                 .label(previous.declaration, "first declared here"));
         }
-        let id = self.next_id;
-        self.next_id += 1;
         scope.insert(
             name,
             Binding {
-                id,
                 ty,
+                code,
                 declaration: span,
             },
         );
-        Ok(id)
+        Ok(())
     }
 
-    fn loop_body(&mut self, body: &Body) -> Result<Vec<Statement>, Diag> {
-        self.loop_depth += 1;
-        let result = self.block(&body.exprs);
-        self.loop_depth -= 1;
-        result
+    fn field(&self, ty: Type, name: Token) -> Checked<(usize, Type)> {
+        if let Record(id) = ty {
+            for (i, (field, t)) in self.file.records[id].fields.iter().enumerate() {
+                if field.sym == name.sym {
+                    return Ok((i, self.resolve(t)?));
+                }
+            }
+        }
+        Err(Diag::error(
+            name.span,
+            format!("unknown field `{}`", self.syms.spelling(name.sym)),
+        ))
     }
 
-    fn scalar_arm<T>(
+    fn place(&self, expr: &Expr) -> Checked<Binding> {
+        match &expr.kind {
+            ExprKind::Ref(name) => {
+                let b = self
+                    .scopes
+                    .iter()
+                    .rev()
+                    .find_map(|s| s.get(name))
+                    .ok_or_else(|| {
+                        Diag::error(
+                            expr.span,
+                            format!("unknown name `{}`", self.syms.spelling(*name)),
+                        )
+                    })?;
+                Ok(Binding {
+                    ty: b.ty,
+                    code: b.code.clone(),
+                    declaration: b.declaration,
+                })
+            }
+            ExprKind::Field(base, name) => {
+                let b = self.place(base)?;
+                let (i, ty) = self.field(b.ty, *name)?;
+                Ok(Binding {
+                    ty,
+                    code: format!("{}.f{i}", b.code),
+                    declaration: b.declaration,
+                })
+            }
+            _ => Err(Diag::error(expr.span, "expected a variable or field")),
+        }
+    }
+
+    fn expect(&mut self, e: &Expr, ty: Type) -> Checked<String> {
+        let v = self.value(e, Some(ty))?;
+        if v.ty == ty {
+            return Ok(v.code);
+        }
+        Err(Diag::error(
+            e.span,
+            match (ty, v.ty) {
+                (Int, Str) => "expected an integer, found a string",
+                (Int, Bool) => "expected an integer, found a boolean",
+                (Int, Scalar) => "expected an integer, found `str | unit`",
+                (Bool, _) => "expected a boolean condition",
+                _ => "value has an incompatible type",
+            },
+        ))
+    }
+
+    fn value(&mut self, e: &Expr, hint: Option<Type>) -> Checked<Value> {
+        use ExprKind as E;
+        let (ty, code) = match &e.kind {
+            E::LitConst(d) => {
+                let text = self.syms.spelling(d.sym);
+                if matches!(d.kind, LitConstKind::Str { .. }) {
+                    (Str, literal(&text))
+                } else {
+                    let n = text.parse::<i64>().map_err(|_| {
+                        Diag::error(
+                            e.span,
+                            "integer literal exceeds the stage0 signed 64-bit limit",
+                        )
+                    })?;
+                    (Int, format!("INT64_C({n})"))
+                }
+            }
+            E::Bool(b) => (Bool, i32::from(*b).to_string()),
+            E::Ref(name) => {
+                if let Some(i) = self.file.constants.iter().position(|(t, _)| t.sym == *name) {
+                    (List(Element::Str), format!("k{i}"))
+                } else {
+                    let b = self.place(e)?;
+                    (b.ty, b.code)
+                }
+            }
+            E::Paren { inner } => return self.value(inner, hint),
+            E::Field(base, name) => {
+                let v = self.value(base, None)?;
+                let (i, ty) = self.field(v.ty, *name)?;
+                (ty, format!("{}.f{i}", v.code))
+            }
+            E::Record(fields) => {
+                let Some(Record(id)) = hint else {
+                    return Err(Diag::error(e.span, "stage0 needs an expected record type"));
+                };
+                let mut seen = vec![false; self.file.records[id].fields.len()];
+                let result = self.out.temp(Record(id), "{0}");
+                for (field, expr) in fields {
+                    let (i, ty) = self.field(result.ty, *field)?;
+                    if seen[i] {
+                        return Err(Diag::error(field.span, "duplicate field"));
+                    }
+                    seen[i] = true;
+                    let code = self.expect(expr, ty)?;
+                    self.out.line(format!("{}.f{i} = {code};", result.code));
+                }
+                if seen.contains(&false) {
+                    return Err(Diag::error(e.span, "missing record field"));
+                }
+                return Ok(result);
+            }
+            E::List(items) => {
+                let Some(List(element)) = hint else {
+                    return Err(Diag::error(e.span, "stage0 needs an expected list type"));
+                };
+                let result = self.out.temp(List(element), "{0}");
+                for item in items {
+                    let code = self.expect(item, element.item())?;
+                    self.out
+                        .line(format!("push(&{}, &{code}, sizeof {code});", result.code));
+                }
+                return Ok(result);
+            }
+            E::Index(base, index) => {
+                let v = self.value(base, None)?;
+                let List(element) = v.ty else {
+                    return Err(Diag::error(base.span, "expected a list"));
+                };
+                let index = self.expect(index, Int)?;
+                let ty = element.item();
+                (
+                    ty,
+                    format!("*({0} *)element({1}, {index}, sizeof({0}))", ty.c(), v.code),
+                )
+            }
+            E::Prefix { op, rhs } if matches!(op.value, PrefixOp::Not) => {
+                (Bool, format!("!{}", self.expect(rhs, Bool)?))
+            }
+            E::Infix { op, lhs, rhs } => {
+                use InfixOp::*;
+                match op.value {
+                    And | Or => {
+                        let a = self.expect(lhs, Bool)?;
+                        let invert = if matches!(op.value, Or) { "!" } else { "" };
+                        self.out.line(format!("if ({invert}{a}) {{"));
+                        let b = self.expect(rhs, Bool)?;
+                        self.out.line(format!("{a} = {b}; }}"));
+                        return Ok(Value { ty: Bool, code: a });
+                    }
+                    Eq | Ne => {
+                        let a = self.value(lhs, None)?;
+                        let b = self.expect(rhs, a.ty)?;
+                        let test = match a.ty {
+                            Str => format!("equal({}, {b})", a.code),
+                            Bool | Int => format!("({} == {b})", a.code),
+                            _ => return Err(Diag::error(e.span, "unsupported equality operands")),
+                        };
+                        (
+                            Bool,
+                            if matches!(op.value, Ne) {
+                                format!("!{test}")
+                            } else {
+                                test
+                            },
+                        )
+                    }
+                    Add | Sub | Lt => {
+                        let a = self.expect(lhs, Int)?;
+                        let b = self.expect(rhs, Int)?;
+                        match op.value {
+                            Add => (Int, format!("checked_add({a}, {b})")),
+                            Sub => (Int, format!("checked_sub({a}, {b})")),
+                            _ => (Bool, format!("{a} < {b}")),
+                        }
+                    }
+                    _ => return Err(Diag::error(op.span, "unsupported operator")),
+                }
+            }
+            E::Call { callee, args } => {
+                let E::Ref(name) = callee.kind else {
+                    return Err(Diag::error(callee.span, "expected a function name"));
+                };
+                return self.call(name, callee.span, e.span, None, args);
+            }
+            E::MethodCall {
+                receiver,
+                name,
+                args,
+            } => return self.call(name.value, name.span, e.span, Some(receiver), args),
+            _ => return Err(Diag::error(e.span, "expected a value")),
+        };
+        Ok(self.out.temp(ty, code))
+    }
+
+    fn reserve(&mut self, arg: &Expr) -> Checked<Binding> {
+        let ExprKind::InOut(path) = &arg.kind else {
+            return Err(Diag::error(arg.span, "expected an inout argument"));
+        };
+        let b = self.place(path)?;
+        // Compare whole generated path components (v1 and v10 are disjoint).
+        let contains = |a: &str, b: &str| {
+            b.strip_prefix(a)
+                .is_some_and(|s| s.is_empty() || s.starts_with('.'))
+        };
+        if self
+            .reserved
+            .iter()
+            .any(|p| contains(p, &b.code) || contains(&b.code, p))
+        {
+            return Err(Diag::error(arg.span, "overlapping inout arguments"));
+        }
+        self.reserved.push(b.code.clone());
+        Ok(b)
+    }
+
+    fn call(
         &mut self,
-        arm: &MatchArm,
-        guard: impl FnOnce(&Self) -> Result<T, Diag>,
-    ) -> Result<(T, ScalarArm), Diag> {
-        self.scopes.push(HashMap::new());
-        let pat = &arm.pat;
-        let binding = match pat.value {
-            Pattern::Ident(name) => Some(self.declare(name, pat.span, Type::Str)?),
-            Pattern::Wildcard => None,
-            _ => {
+        name: Symbol,
+        site: Span,
+        span: Span,
+        receiver: Option<&Expr>,
+        args: &[Expr],
+    ) -> Checked<Value> {
+        let text = self.syms.spelling(name);
+        let saved = self.reserved.len();
+        if let Some((id, f)) = self
+            .file
+            .functions
+            .iter()
+            .enumerate()
+            .find(|(_, f)| f.name.sym == name)
+        {
+            let mut values = vec![];
+            let actual = receiver.into_iter().chain(args);
+            if actual.clone().count() != f.params.len() {
+                return Err(Diag::error(span, "wrong number of arguments"));
+            }
+            for (p, arg) in f.params.iter().zip(actual) {
+                let ty = self.resolve(&p.ty)?;
+                values.push(if p.inout {
+                    let b = self.reserve(arg)?;
+                    if b.ty != ty {
+                        return Err(Diag::error(arg.span, "incompatible inout type"));
+                    }
+                    format!("&{}", b.code)
+                } else {
+                    self.expect(arg, ty)?
+                });
+            }
+            self.reserved.truncate(saved);
+            let result = self.resolve(&f.result)?;
+            return Ok(self
+                .out
+                .temp(result, format!("fn{id}({})", values.join(", "))));
+        }
+        let Some(base) = receiver else {
+            if text == "readStdin" && args.is_empty() {
+                return Ok(self.out.temp(Str, "read_stdin()"));
+            }
+            if let ("exit", [status]) = (text.as_str(), args) {
+                let code = self.expect(status, Int)?;
+                self.out
+                    .line(format!("exit({code} == 0 ? EXIT_SUCCESS : EXIT_FAILURE);"));
+                return Ok(self.out.temp(Unit, "0"));
+            }
+            if !matches!(text.as_str(), "print" | "println" | "eprint" | "eprintln") {
+                return Err(Diag::error(site, format!("unknown function `{text}`")));
+            }
+            let [arg] = args else {
+                return Err(Diag::error(span, "expected one argument"));
+            };
+            let stream = if text.starts_with('e') {
+                "stderr"
+            } else {
+                "stdout"
+            };
+            let v = self.value(arg, None)?;
+            let s = v.code;
+            match v.ty {
+                Int => self
+                    .out
+                    .line(format!("fprintf({stream}, \"%\" PRId64, {s});")),
+                Str => self
+                    .out
+                    .line(format!("fwrite({s}.data, 1, {s}.len, {stream});")),
+                _ => return Err(Diag::error(arg.span, "expected an integer or string")),
+            }
+            if text.ends_with("ln") {
+                self.out.line(format!("fputc('\\n', {stream});"));
+            }
+            return Ok(self.out.temp(Unit, "0"));
+        };
+        if let ("push", [item]) = (text.as_str(), args) {
+            let b = self.reserve(base)?;
+            let List(element) = b.ty else {
+                return Err(Diag::error(base.span, "expected a list"));
+            };
+            let item = self.expect(item, element.item())?;
+            self.out
+                .line(format!("push(&{}, &{item}, sizeof {item});", b.code));
+            self.reserved.truncate(saved);
+            return Ok(self.out.temp(Unit, "0"));
+        }
+        let v = self.value(base, None)?;
+        let s = v.code;
+        if text == "len" && args.is_empty() && matches!(v.ty, List(_)) {
+            return Ok(self.out.temp(Int, format!("{s}.len")));
+        }
+        if v.ty != Str {
+            return Err(Diag::error(
+                base.span,
+                format!("`{text}` requires a string"),
+            ));
+        }
+        let (ty, expr) = match (text.as_str(), args) {
+            ("byteLen", []) => (Int, format!("{s}.len")),
+            ("isAsciiDigit", []) => (Bool, format!("is_ascii_digit({s})")),
+            ("isXidStart" | "isXidContinue" | "isWhiteSpace", []) => {
+                self.out.unicode = true;
+                let func = match text.as_str() {
+                    "isXidStart" => "xid_start",
+                    "isXidContinue" => "xid_continue",
+                    _ => "white_space",
+                };
+                (Bool, format!("{func}({s})"))
+            }
+            ("scalarAt", [pos]) => (
+                Scalar,
+                format!("scalar_at({s}, {})", self.expect(pos, Int)?),
+            ),
+            ("sliceBytes", [lo, hi]) => (
+                Str,
+                format!(
+                    "slice({s}, {}, {})",
+                    self.expect(lo, Int)?,
+                    self.expect(hi, Int)?
+                ),
+            ),
+            ("startsWithAt", [prefix, pos]) => (
+                Bool,
+                format!(
+                    "starts_with({s}, {}, {})",
+                    self.expect(prefix, Str)?,
+                    self.expect(pos, Int)?
+                ),
+            ),
+            ("byteLen" | "isAsciiDigit", [arg, ..]) => {
                 return Err(Diag::error(
-                    pat.span,
-                    "expected a name or `_` after the unit arm",
+                    arg.span,
+                    "expected a method call with no arguments",
                 ));
             }
+            ("scalarAt", _) => return Err(Diag::error(span, "`scalarAt` expects one byte offset")),
+            _ => return Err(Diag::error(site, format!("unknown method `{text}`"))),
         };
-        let test = guard(self)?;
-        let body = self.block(&arm.body.value.exprs)?;
+        Ok(self.out.temp(ty, expr))
+    }
+    fn block(&mut self, exprs: &[Expr]) -> Checked<()> {
+        self.scopes.push(HashMap::new());
+        for expr in exprs {
+            self.statement(expr)?;
+        }
         self.scopes.pop();
-        Ok((test, ScalarArm { binding, body }))
+        Ok(())
     }
 
-    fn statement(&mut self, expr: &Expr) -> Result<Statement, Diag> {
-        match &expr.kind {
-            ExprKind::Bind { pat, init } => {
-                let name = match pat.value {
-                    Pattern::Wildcard => return Ok(Statement::Discard(self.value(init)?)),
-                    Pattern::Ident(name) => name,
-                    Pattern::Unit | Pattern::LitConst { .. } => {
-                        return Err(Diag::error(pat.span, "stage0 requires a name or wildcard"));
-                    }
-                };
-                // A shadowing initializer still sees the outer binding.
-                let value = self.value(init)?;
-                let id = self.declare(name, pat.span, value.ty())?;
-                Ok(Statement::Bind(id, value))
+    fn statement(&mut self, e: &Expr) -> Checked<()> {
+        use ExprKind as E;
+        match &e.kind {
+            E::Bind { pat, init } => {
+                let v = self.value(init, None)?;
+                if let Pattern::Ident(name) = pat.value {
+                    let code = format!("v{}", self.next_id);
+                    self.next_id += 1;
+                    self.declare(name, pat.span, v.ty, code.clone())?;
+                    self.out.line(format!("{} {code} = {};", v.ty.c(), v.code));
+                }
             }
-            ExprKind::Assign { name, op, rhs } => {
-                let binding = self.lookup(name.value, name.span)?;
-                let id = binding.id;
-                let value = match op {
+            E::Assign { place, op, rhs } => {
+                let b = self.place(place)?;
+                let code = match op {
                     AssignOp::Set => {
-                        let value = self.value(rhs)?;
-                        if value.ty() != binding.ty {
+                        let v = self.value(rhs, Some(b.ty))?;
+                        if v.ty != b.ty {
                             return Err(Diag::error(
                                 rhs.span,
                                 "assignment changes the type of the binding",
                             )
-                            .label(binding.declaration, "declared here"));
+                            .label(b.declaration, "declared here"));
                         }
-                        value
+                        v.code
                     }
                     AssignOp::Add => {
-                        if binding.ty != Type::Int {
-                            return Err(Diag::error(name.span, "`+=` requires an integer binding"));
+                        if b.ty != Int {
+                            return Err(Diag::error(
+                                place.span,
+                                "`+=` requires an integer binding",
+                            ));
                         }
-                        Value::Int(Integer::Add(
-                            Box::new(Integer::Local(id)),
-                            Box::new(self.integer(rhs)?),
-                        ))
+                        let left = self.out.temp(Int, &b.code);
+                        let right = self.expect(rhs, Int)?;
+                        format!("checked_add({}, {right})", left.code)
                     }
                 };
-                Ok(Statement::Assign(id, value))
+                self.out.line(format!("{} = {code};", b.code));
             }
-            ExprKind::Call { callee, args } => {
-                let ExprKind::Ref(name) = callee.kind else {
-                    return Err(Diag::error(callee.span, "expected a function name"));
+            E::Return { expr } => {
+                let ty = self
+                    .result
+                    .ok_or_else(|| Diag::error(e.span, "`return` outside a function"))?;
+                let result = match expr {
+                    Some(expr) => self.expect(expr, ty)?,
+                    None if ty == Unit => "0".into(),
+                    _ => return Err(Diag::error(e.span, "missing return value")),
                 };
-                let text = self.syms.spelling(name);
-                let output = core(&text).ok_or_else(|| {
-                    Diag::error(callee.span, format!("unknown function `{text}`"))
-                })?;
-                let [arg] = args.as_slice() else {
-                    return Err(Diag::error(expr.span, "expected one argument"));
-                };
-                Ok(Statement::Print(output, self.integer(arg)?))
+                self.out.line(format!("return {result};"));
             }
-            ExprKind::Loop { body } => Ok(Statement::Loop(self.loop_body(&body.value)?)),
-            ExprKind::Break { expr: None } if self.loop_depth > 0 => Ok(Statement::Break),
-            ExprKind::Break { expr: None } => Err(Diag::error(expr.span, "`break` outside a loop")),
-            ExprKind::Match { scrutinee, arms } => {
-                let Value::Scalar(scalar) = self.value(scrutinee)? else {
+            E::Break { .. } | E::Continue => {
+                let keyword = if matches!(e.kind, E::Continue) {
+                    "continue"
+                } else {
+                    "break"
+                };
+                if self.loop_depth == 0 {
+                    return Err(Diag::error(e.span, format!("`{keyword}` outside a loop")));
+                }
+                self.out.line(format!("{keyword};"));
+            }
+            E::While { body, .. } | E::Loop { body } => {
+                self.out.line("for (;;) {");
+                if let E::While { cond, .. } = &e.kind {
+                    let test = self.expect(cond, Bool)?;
+                    self.out.line(format!("if (!{test}) break;"));
+                }
+                self.loop_depth += 1;
+                self.block(&body.value.exprs)?;
+                self.loop_depth -= 1;
+                self.out.line("}");
+            }
+            E::If {
+                if_branch,
+                elif_branches,
+                else_branch,
+            } => {
+                let test = self.expect(&if_branch.value.cond, Bool)?;
+                self.out.line(format!("if ({test}) {{"));
+                self.block(&if_branch.value.body.value.exprs)?;
+                for branch in elif_branches {
+                    self.out.line("} else {");
+                    let test = self.expect(&branch.value.cond, Bool)?;
+                    self.out.line(format!("if ({test}) {{"));
+                    self.block(&branch.value.body.value.exprs)?;
+                }
+                if let Some(branch) = else_branch {
+                    self.out.line("} else {");
+                    self.block(&branch.value.body.value.exprs)?;
+                }
+                for _ in 0..=elif_branches.len() {
+                    self.out.line("}");
+                }
+            }
+            E::Match { scrutinee, arms } => {
+                let value = self.value(scrutinee, None)?;
+                if value.ty != Scalar {
                     return Err(Diag::error(
                         scrutinee.span,
                         "stage0 expects `str | unit` in a match",
                     ));
+                }
+                let [unit, rest @ ..] = arms.as_slice() else {
+                    return Err(Diag::error(e.span, "missing match arms"));
                 };
-                let [unit, guarded @ .., fallback] = arms.as_slice() else {
+                if rest.is_empty() {
                     return Err(Diag::error(
-                        expr.span,
+                        e.span,
                         "stage0 requires a unit arm and a scalar fallback",
                     ));
-                };
+                }
                 if !matches!(unit.value.pat.value, Pattern::Unit) || unit.value.guard.is_some() {
                     return Err(Diag::error(
                         unit.value.pat.span,
                         "stage0 expects an unguarded `()` in the first arm",
                     ));
                 }
-                let eof = self.block(&unit.value.body.value.exprs)?;
-                let mut branches = Vec::new();
-                for arm in guarded {
-                    let Some(test) = &arm.value.guard else {
+                self.out
+                    .line(format!("if ({}.data == NULL) {{", value.code));
+                self.block(&unit.value.body.value.exprs)?;
+                self.out.line("} else {");
+                for (i, arm) in rest.iter().enumerate() {
+                    self.scopes.push(HashMap::new());
+                    let pat = &arm.value.pat;
+                    match pat.value {
+                        Pattern::Ident(name) => {
+                            let v = self.out.temp(Str, &value.code);
+                            self.declare(name, pat.span, Str, v.code)?;
+                        }
+                        Pattern::Wildcard => {}
+                        _ => {
+                            return Err(Diag::error(
+                                pat.span,
+                                "expected a name or `_` after the unit arm",
+                            ));
+                        }
+                    }
+                    if let Some(guard) = &arm.value.guard {
+                        if i + 1 == rest.len() {
+                            return Err(Diag::error(
+                                guard.span,
+                                "the final scalar arm must be unguarded",
+                            ));
+                        }
+                        let test = self.expect(guard, Bool)?;
+                        self.out.line(format!("if ({test}) {{"));
+                    } else if i + 1 != rest.len() {
                         return Err(Diag::error(
                             arm.span,
                             "only the final scalar arm may omit its guard",
                         ));
-                    };
-                    let (test, body) = self.scalar_arm(&arm.value, |this| this.boolean(test))?;
-                    branches.push((test, body));
+                    }
+                    self.block(&arm.value.body.value.exprs)?;
+                    if arm.value.guard.is_some() {
+                        self.out.line("} else {");
+                    }
+                    self.scopes.pop();
                 }
-                if let Some(test) = &fallback.value.guard {
-                    return Err(Diag::error(
-                        test.span,
-                        "the final scalar arm must be unguarded",
-                    ));
+                for _ in rest {
+                    self.out.line("}");
                 }
-                let (_, fallback) = self.scalar_arm(&fallback.value, |_| Ok(()))?;
-                Ok(Statement::MatchScalar {
-                    scalar,
-                    eof,
-                    guarded: branches,
-                    fallback,
-                })
             }
-            ExprKind::While { cond, body } => Ok(Statement::While(
-                self.boolean(cond)?,
-                self.loop_body(&body.value)?,
-            )),
-            _ => Err(Diag::error(expr.span, "unsupported stage0 statement")),
+            _ => {
+                self.value(e, None)?;
+            }
         }
+        Ok(())
     }
 }

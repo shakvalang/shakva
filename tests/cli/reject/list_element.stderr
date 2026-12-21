@@ -1,0 +1,6 @@
+error: expected an integer, found a string
+  ┌─ list_element.shk:1:29
+  │
+1 │ fn numbers() -> [int] { [1, 'x'] }
+  │                             ^^^
+

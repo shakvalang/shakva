@@ -1,0 +1,26 @@
+File 0..58
+  Bind 0..25 :=
+    Pattern 0..1 x
+    Infix 5..25 +
+      Prefix 5..17 -
+        Infix 6..17 **
+          IntLit 6..7 2
+          Infix 11..17 **
+            IntLit 11..12 3
+            IntLit 16..17 4
+      Infix 20..25 *
+        IntLit 20..21 5
+        IntLit 24..25 6
+  Bind 26..57 :=
+    Pattern 26..28 ok
+    Infix 32..57 or
+      Infix 32..52 and
+        Prefix 32..46 not
+          Compare 36..46
+            Ident 36..37 a
+            Operator 38..39 <
+            Ident 40..41 b
+            Operator 42..44 <=
+            Ident 45..46 c
+        Ident 51..52 d
+      Ident 56..57 e

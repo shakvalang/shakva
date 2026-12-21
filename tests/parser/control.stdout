@@ -1,0 +1,17 @@
+File 0..72
+  Match 0..71
+    Ident 6..7 x
+    Arm 14..50
+      TuplePattern 14..21
+        Pattern 15..17 я
+        Pattern 19..20 _
+      Compare 25..37
+        Ident 25..27 я
+        Operator 28..30 ==
+        StrLit 31..37 '🙂'
+      Return 41..50
+        Ident 48..50 я
+    Arm 55..69
+      Pattern 55..56 _
+      Body 60..69
+        Break 62..67
