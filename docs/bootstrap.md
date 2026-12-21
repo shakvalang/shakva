@@ -22,3 +22,23 @@ out-of-range literals during compilation. Check addition, including `+=`,
 before signed overflow can occur. If a result is out of range, stop with
 a diagnostic explaining the stage0 limitation. The language still requires
 arbitrary precision.
+
+## Stage0 scope for the lexer
+
+Start with a string literal and a byte count. For example, a program
+containing `println('я🙂'.byteLen())` should print `6` and a newline.
+Use the [proposed string operations](semantics.md#strings) to walk a
+string by scalar, recording byte offsets and stopping at `()`.
+
+Then build a small part of [the lexer](../shkc/lex.shk) through stage0.
+Start with a cursor and decimal digits. Add functions, records, mutation
+and other features as the code needs them. Keep the
+[lexer cases](../tests/README.md#lexer-examples-for-bootstrap) independent
+of the compiler that produces the tokens.
+
+Before moving on to the parser, compare raw token kinds, text and spans
+with the expected sequences. Check that the lexer makes progress on
+invalid input, preserves the original bytes and can scan Fibonacci and
+both compiler sketches. The [parser sketch](../shkc/parse.shk) still
+needs declaration, pattern and expression parsing before its syntax
+trees can be checked.

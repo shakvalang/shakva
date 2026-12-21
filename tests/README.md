@@ -29,3 +29,24 @@ A missing stream must be empty. Include both files if a program prints
 before failing. The runner compares bytes, including spaces and final
 newlines. Review the diff against the intended behavior before changing
 an expectation.
+
+## Lexer examples for bootstrap
+
+[lexer.json](lexer.json) describes the raw output of the
+[Shakva lexer sketch](../shkc/lex.shk). Each pair gives a token kind and
+its exclusive end offset in UTF-8 bytes. The start is the previous end,
+initially zero. Slice the original bytes to check the spelling. Add the
+file's global start to both offsets to check the span. For example, with
+a file starting at 7, the first token of `'я🙂'!=x` spans `[7, 15)`.
+
+Include whitespace, comments and one empty EOF token. The parser later
+checks the invalid escape in `'я\q'`. The grammar rules out `123..f()`.
+Both examples have well-defined token boundaries.
+
+Run `python3 tests/check_lexer.py` from the repository root to check the
+grammar's fixed spellings, punctuation prefix order, token names and UTF-8
+boundaries. This static check does not execute the sketch.
+
+The CLI runner does not execute this corpus yet. Once stage0 can build
+the lexer, compare its output with these cases at file positions 0 and 7
+and check that another read at EOF returns the same token.

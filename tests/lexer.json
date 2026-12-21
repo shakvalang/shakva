@@ -1,0 +1,78 @@
+[
+  {
+    "source": "",
+    "tokens": [["Eof", 0]]
+  },
+  {
+    "source": "_ _0 mut inout",
+    "tokens": [["_", 1], ["WS", 2], ["Ident", 4], ["WS", 5], ["Ident", 8], ["WS", 9], ["inout", 14], ["Eof", 14]]
+  },
+  {
+    "source": "_имя\u00a0a\u0301",
+    "tokens": [["Ident", 7], ["WS", 9], ["Ident", 12], ["Eof", 12]]
+  },
+  {
+    "source": "123.я()",
+    "tokens": [["IntLit", 3], [".", 4], ["Ident", 6], ["(", 7], [")", 8], ["Eof", 8]]
+  },
+  {
+    "source": "pub public",
+    "tokens": [["pub", 3], ["WS", 4], ["Ident", 10], ["Eof", 10]]
+  },
+  {
+    "source": "pair.0.1",
+    "tokens": [["Ident", 4], [".", 5], ["IntLit", 6], [".", 7], ["IntLit", 8], ["Eof", 8]]
+  },
+  {
+    "source": "p.\n0.1",
+    "tokens": [["Ident", 1], [".", 2], ["NewLine", 3], ["IntLit", 4], [".", 5], ["IntLit", 6], ["Eof", 6]]
+  },
+  {
+    "source": "p. #x\r\n 0.1",
+    "tokens": [["Ident", 1], [".", 2], ["WS", 3], ["Comment", 5], ["NewLine", 7], ["WS", 8], ["IntLit", 9], [".", 10], ["IntLit", 11], ["Eof", 11]]
+  },
+  {
+    "source": "123.f()",
+    "tokens": [["IntLit", 3], [".", 4], ["Ident", 5], ["(", 6], [")", 7], ["Eof", 7]]
+  },
+  {
+    "source": "123..f()",
+    "tokens": [["IntLit", 3], [".", 4], [".", 5], ["Ident", 6], ["(", 7], [")", 8], ["Eof", 8]]
+  },
+  {
+    "source": "007 123.0 123.",
+    "tokens": [["IntLit", 3], ["WS", 4], ["FloatLit", 9], ["WS", 10], ["FloatLit", 14], ["Eof", 14]]
+  },
+  {
+    "source": "...**=//=>=!=!",
+    "tokens": [["...", 3], ["**=", 6], ["//=", 9], [">=", 11], ["!=", 13], ["!", 14], ["Eof", 14]]
+  },
+  {
+    "source": "# я\r\n\t\n\r",
+    "tokens": [["Comment", 4], ["NewLine", 6], ["WS", 7], ["NewLine", 8], ["NewLine", 9], ["Eof", 9]]
+  },
+  {
+    "source": "'я🙂'!=x",
+    "tokens": [["StrLit", 8], ["!=", 10], ["Ident", 11], ["Eof", 11]]
+  },
+  {
+    "source": "'\\'\\\\\\n\\r\\t\\0'",
+    "tokens": [["StrLit", 14], ["Eof", 14]]
+  },
+  {
+    "source": "'я\\q'",
+    "tokens": [["StrLit", 6], ["Eof", 6]]
+  },
+  {
+    "source": "'я\\\r\nx",
+    "tokens": [["UnterminatedStrLit", 4], ["NewLine", 6], ["Ident", 7], ["Eof", 7]]
+  },
+  {
+    "source": "'x\\",
+    "tokens": [["UnterminatedStrLit", 3], ["Eof", 3]]
+  },
+  {
+    "source": "🙂x",
+    "tokens": [["Unknown", 4], ["Ident", 5], ["Eof", 5]]
+  }
+]
