@@ -35,7 +35,7 @@ def check_tables(sketch, grammar):
     if required - fixed:
         raise ValueError(f"missing grammar spellings {sorted(required - fixed)}")
     tags = set()
-    for union in re.findall(r"^type (?:LitKind|SpecialToken) = (.+)$", sketch, re.MULTILINE):
+    for union in re.findall(r"^type (?:NumberKind|SpecialKind|TokenKind) = (.+)$", sketch, re.MULTILINE):
         tags.update(re.findall(r"'([^']+)'", union))
     return fixed, tags
 
@@ -46,12 +46,21 @@ def check_case(case, fixed, tags):
     if not tokens or tokens[-1] != ["Eof", len(source)]:
         raise ValueError(f"missing EOF at byte {len(source)} in {source!r}")
     start = 0
-    for kind, end in tokens[:-1]:
+    for kind, end, *payload in tokens[:-1]:
         if kind not in fixed and kind not in tags:
             raise ValueError(f"unknown token kind {kind!r} in {source!r}")
         if kind == "Eof" or not start < end <= len(source):
             raise ValueError(f"invalid {kind} span [{start}, {end}) in {source!r}")
         text = source[start:end].decode("utf-8")
+        if kind == "StrLit":
+            if len(payload) != 1 or type(payload[0]) is not bool:
+                raise ValueError(f"expected a termination flag in {source!r}")
+            # An escaped quote at EOF does not close the literal.
+            suffix = "'" if payload[0] else r"\\?"
+            if not re.fullmatch(r"'(?:[^'\\\r\n]|\\[^\r\n])*" + suffix, text):
+                raise ValueError(f"inconsistent termination flag for {text!r}")
+        elif payload:
+            raise ValueError(f"unexpected payload for {kind!r} in {source!r}")
         if kind in fixed and text != kind:
             raise ValueError(f"expected {kind!r}, found {text!r} in {source!r}")
         start = end
