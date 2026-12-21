@@ -1,0 +1,21 @@
+docs/adr/README.md
+  s_bb1c8b9448e213::t_7eeb24d62d95a9 10
+docs/adr/0006-stage0-lowering.md
+  s_bb1c8b9448e213::t_7eeb24d62d95a9 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "695f0df91b0aea8ad9a6a0521dfae63f2b4e5819",
+  "prompts": {},
+  "sessions": {
+    "s_bb1c8b9448e213": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29906-cb21-7a01-9a60-f87b4d893186",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
