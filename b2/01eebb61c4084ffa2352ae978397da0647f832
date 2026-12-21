@@ -1,0 +1,20 @@
+docs/semantics.md
+  s_bb1c8b9448e213::t_8feb7cc3c7fcc6 116-117
+  s_bb1c8b9448e213::t_e366bf433f6f4d 113-115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b201eebb61c4084ffa2352ae978397da0647f832",
+  "prompts": {},
+  "sessions": {
+    "s_bb1c8b9448e213": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29906-cb21-7a01-9a60-f87b4d893186",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
