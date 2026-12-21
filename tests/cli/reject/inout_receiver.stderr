@@ -1,0 +1,6 @@
+error: overlapping inout arguments
+  ┌─ inout_receiver.shk:5:8
+  │
+5 │ p.set!(inout p.x)
+  │        ^^^^^^^^^
+

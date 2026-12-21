@@ -1,0 +1,8 @@
+File 0..17
+  Bind 0..16 :=
+    TuplePattern 0..6
+      Pattern 1..2 x
+      Pattern 4..5 y
+    Tuple 10..16
+      Ident 11..12 y
+      Ident 14..15 x

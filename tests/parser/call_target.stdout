@@ -1,0 +1,9 @@
+File 0..14
+  Method 0..5 f
+    Ident 0..1 x
+    Args 3..5
+  Call 6..13
+    Paren 6..11
+      Select 7..10 f
+        Ident 7..8 x
+    Args 11..13
