@@ -110,9 +110,11 @@ Here `i` is `2` and `s` is `'a'`. Spreading a tuple in a call, as in
 
 ## Lists
 
-`[T]` is the type of a list of elements of type `T`. For example, the
-[parser](../shkc/parse.shk) stores a node's children in a field of type
-`[Node]`. The literal `[]` can take its element type from the expected list
+For bootstrapping, `[T]` denotes a growable list of elements of type `T`.
+Whether `[T]` should ultimately denote a list or an array remains open.
+
+The [parser](../shkc/parse.shk) stores a node's children in a field of
+type `[Node]`. The literal `[]` can take its element type from the expected list
 type. Indexing starts at zero. `xs.len()` counts elements and
 `xs.push!(item)` appends one element to the variable `xs`. Lists follow
 the [value-copy rules](#bindings-and-assignment).
