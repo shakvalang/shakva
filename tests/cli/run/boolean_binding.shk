@@ -1,0 +1,5 @@
+digit := '9'.isAsciiDigit()
+while digit {
+    println(1)
+    digit = 2 < 1
+}

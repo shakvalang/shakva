@@ -1,0 +1,4 @@
+match '0'.scalarAt(0) {
+    () => {}
+    c if c.isAsciiDigit() => {}
+}

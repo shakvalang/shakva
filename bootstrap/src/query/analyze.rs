@@ -17,20 +17,33 @@ pub(crate) enum Statement {
     MatchScalar {
         scalar: Scalar,
         eof: Vec<Statement>,
-        binding: Option<usize>,
-        body: Vec<Statement>,
+        guarded: Vec<(Boolean, ScalarArm)>,
+        fallback: ScalarArm,
     },
-    While(Integer, Integer, Vec<Statement>),
+    While(Boolean, Vec<Statement>),
+}
+
+pub(crate) struct ScalarArm {
+    pub(super) binding: Option<usize>,
+    pub(super) body: Vec<Statement>,
+}
+
+pub(crate) enum Boolean {
+    Local(usize),
+    AsciiDigit(StrValue),
+    Less(Integer, Integer),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Type {
+    Bool,
     Int,
     Str,
     Scalar,
 }
 
 pub(crate) enum Value {
+    Bool(Boolean),
     Int(Integer),
     Str(StrValue),
     Scalar(Scalar),
@@ -45,6 +58,7 @@ pub(crate) enum Scalar {
 impl Value {
     fn ty(&self) -> Type {
         match self {
+            Self::Bool(_) => Type::Bool,
             Self::Int(_) => Type::Int,
             Self::Str(_) => Type::Str,
             Self::Scalar(_) => Type::Scalar,
@@ -125,6 +139,10 @@ impl Analyzer<'_> {
     fn integer(&self, expr: &Expr) -> Result<Integer, Diag> {
         match self.value(expr)? {
             Value::Int(n) => Ok(n),
+            Value::Bool(_) => Err(Diag::error(
+                expr.span,
+                "expected an integer, found a boolean",
+            )),
             Value::Scalar(_) => Err(Diag::error(
                 expr.span,
                 "expected an integer, found `str | unit`",
@@ -133,6 +151,13 @@ impl Analyzer<'_> {
                 expr.span,
                 "expected an integer, found a string",
             )),
+        }
+    }
+
+    fn boolean(&self, expr: &Expr) -> Result<Boolean, Diag> {
+        match self.value(expr)? {
+            Value::Bool(test) => Ok(test),
+            _ => Err(Diag::error(expr.span, "expected a boolean condition")),
         }
     }
 
@@ -157,6 +182,7 @@ impl Analyzer<'_> {
                 let binding = self.lookup(*name, expr.span)?;
                 Ok(match binding.ty {
                     Type::Scalar => Value::Scalar(Scalar::Local(binding.id)),
+                    Type::Bool => Value::Bool(Boolean::Local(binding.id)),
                     Type::Int => Value::Int(Integer::Local(binding.id)),
                     Type::Str => Value::Str(StrValue::Local(binding.id)),
                 })
@@ -179,7 +205,8 @@ impl Analyzer<'_> {
                 };
                 match (method.as_str(), args.as_slice()) {
                     ("byteLen", []) => Ok(Value::Int(Integer::ByteLen(string()?))),
-                    ("byteLen", [first, ..]) => Err(Diag::error(
+                    ("isAsciiDigit", []) => Ok(Value::Bool(Boolean::AsciiDigit(string()?))),
+                    ("byteLen" | "isAsciiDigit", [first, ..]) => Err(Diag::error(
                         first.span,
                         "expected a method call with no arguments",
                     )),
@@ -192,6 +219,9 @@ impl Analyzer<'_> {
                     _ => Err(Diag::error(name.span, format!("unknown method `{method}`"))),
                 }
             }
+            ExprKind::Infix { lhs, op, rhs } if matches!(op.value, InfixOp::Lt) => Ok(Value::Bool(
+                Boolean::Less(self.integer(lhs)?, self.integer(rhs)?),
+            )),
             ExprKind::Infix { lhs, op, rhs } if matches!(op.value, InfixOp::Add) => Ok(Value::Int(
                 Integer::Add(Box::new(self.integer(lhs)?), Box::new(self.integer(rhs)?)),
             )),
@@ -240,6 +270,29 @@ impl Analyzer<'_> {
         let result = self.block(&body.exprs);
         self.loop_depth -= 1;
         result
+    }
+
+    fn scalar_arm<T>(
+        &mut self,
+        arm: &MatchArm,
+        guard: impl FnOnce(&Self) -> Result<T, Diag>,
+    ) -> Result<(T, ScalarArm), Diag> {
+        self.scopes.push(HashMap::new());
+        let pat = &arm.pat;
+        let binding = match pat.value {
+            Pattern::Ident(name) => Some(self.declare(name, pat.span, Type::Str)?),
+            Pattern::Wildcard => None,
+            _ => {
+                return Err(Diag::error(
+                    pat.span,
+                    "expected a name or `_` after the unit arm",
+                ));
+            }
+        };
+        let test = guard(self)?;
+        let body = self.block(&arm.body.value.exprs)?;
+        self.scopes.pop();
+        Ok((test, ScalarArm { binding, body }))
     }
 
     fn statement(&mut self, expr: &Expr) -> Result<Statement, Diag> {
@@ -307,59 +360,48 @@ impl Analyzer<'_> {
                         "stage0 expects `str | unit` in a match",
                     ));
                 };
-                let [unit, rest] = arms.as_slice() else {
+                let [unit, guarded @ .., fallback] = arms.as_slice() else {
                     return Err(Diag::error(
                         expr.span,
-                        "stage0 expects two match arms for `str | unit`",
+                        "stage0 requires a unit arm and a scalar fallback",
                     ));
                 };
-                if !matches!(unit.value.pat.value, Pattern::Unit) {
+                if !matches!(unit.value.pat.value, Pattern::Unit) || unit.value.guard.is_some() {
                     return Err(Diag::error(
                         unit.value.pat.span,
-                        "stage0 expects `()` in the first arm",
+                        "stage0 expects an unguarded `()` in the first arm",
                     ));
                 }
                 let eof = self.block(&unit.value.body.value.exprs)?;
-                let pat = &rest.value.pat;
-                self.scopes.push(HashMap::new());
-                let binding = match pat.value {
-                    Pattern::Ident(name) => Some(self.declare(name, pat.span, Type::Str)?),
-                    Pattern::Wildcard => None,
-                    _ => {
+                let mut branches = Vec::new();
+                for arm in guarded {
+                    let Some(test) = &arm.value.guard else {
                         return Err(Diag::error(
-                            pat.span,
-                            "expected a name or `_` after the unit arm",
+                            arm.span,
+                            "only the final scalar arm may omit its guard",
                         ));
-                    }
-                };
-                let body = self.block(&rest.value.body.value.exprs)?;
-                self.scopes.pop();
+                    };
+                    let (test, body) = self.scalar_arm(&arm.value, |this| this.boolean(test))?;
+                    branches.push((test, body));
+                }
+                if let Some(test) = &fallback.value.guard {
+                    return Err(Diag::error(
+                        test.span,
+                        "the final scalar arm must be unguarded",
+                    ));
+                }
+                let (_, fallback) = self.scalar_arm(&fallback.value, |_| Ok(()))?;
                 Ok(Statement::MatchScalar {
                     scalar,
                     eof,
-                    binding,
-                    body,
+                    guarded: branches,
+                    fallback,
                 })
             }
-            ExprKind::While { cond, body } => {
-                let mut test = cond.as_ref();
-                while let ExprKind::Paren { inner } = &test.kind {
-                    test = inner;
-                }
-                if let ExprKind::Infix { lhs, op, rhs } = &test.kind
-                    && matches!(op.value, InfixOp::Lt)
-                {
-                    return Ok(Statement::While(
-                        self.integer(lhs)?,
-                        self.integer(rhs)?,
-                        self.loop_body(&body.value)?,
-                    ));
-                }
-                Err(Diag::error(
-                    test.span,
-                    "stage0 expects a `<` comparison in a while condition",
-                ))
-            }
+            ExprKind::While { cond, body } => Ok(Statement::While(
+                self.boolean(cond)?,
+                self.loop_body(&body.value)?,
+            )),
             _ => Err(Diag::error(expr.span, "unsupported stage0 statement")),
         }
     }

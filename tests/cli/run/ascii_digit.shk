@@ -1,0 +1,11 @@
+match 'x'.scalarAt(0) {
+    () => println(0)
+    _ if ''.isAsciiDigit() => println(1)
+    _ if '/'.isAsciiDigit() => println(2)
+    _ if ':'.isAsciiDigit() => println(3)
+    _ if '12'.isAsciiDigit() => println(4)
+    _ if '7\0'.isAsciiDigit() => println(5)
+    _ if '٣'.isAsciiDigit() => println(6)
+    _ if '7'.isAsciiDigit() => println(7)
+    _ => println(8)
+}

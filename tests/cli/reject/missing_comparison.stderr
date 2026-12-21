@@ -1,4 +1,4 @@
-error: stage0 expects a `<` comparison in a while condition
+error: expected a boolean condition
   ┌─ missing_comparison.shk:1:7
   │
 1 │ while 1 {}

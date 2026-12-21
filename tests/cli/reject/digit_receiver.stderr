@@ -1,0 +1,6 @@
+error: `isAsciiDigit` requires a string
+  ┌─ digit_receiver.shk:1:6
+  │
+1 │ _ := 1.isAsciiDigit()
+  │      ^
+

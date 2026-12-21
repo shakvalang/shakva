@@ -1,0 +1,10 @@
+text := '0123456789９'
+pos := 0
+loop {
+    match text.scalarAt(pos) {
+        () => break
+        c if c.isAsciiDigit() => pos += c.byteLen()
+        _ => break
+    }
+}
+println(pos)
