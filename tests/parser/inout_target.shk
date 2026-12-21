@@ -1,0 +1,3 @@
+f(inout 1)
+f(inout я + 1, x)
+f(inout )

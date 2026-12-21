@@ -1,0 +1,3 @@
+error 8..9 expected a variable or field after inout
+error 19..25 expected a variable or field after inout
+error 38..39 expected an expression

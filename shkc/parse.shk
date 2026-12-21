@@ -273,8 +273,9 @@ fn component(inout p: Parser, role: str) -> Node {
     if role == 'Args' and (p.take!('inout') or p.take!('...')) {
         arg := node('Argument', token)
         value := p.expr!()
-        if token.kind == 'inout' and not place(value) {
-            p.fail!('expected a variable or field after inout')
+        if token.kind == 'inout' and not p.failed and not place(value) {
+            p.problem!('expected a variable or field after inout', value.span)
+            p.failed = true
         }
         arg.add!(value)
         return arg
