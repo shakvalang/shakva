@@ -1,0 +1,204 @@
+# A local's declaration span identifies it even when a nested scope reuses
+# its spelling. Only Ident nodes need a link to a different source span.
+type CheckedNode = {
+    kind: str, text: str, span: Span, ty: str, declaration: Span, children: [CheckedNode],
+}
+type CheckNote = { span: Span, message: str }
+type CheckError = { span: Span, message: str, name: str, notes: [CheckNote] }
+type Checked = { tree: CheckedNode, errors: [CheckError] }
+
+type Binding = { name: str, span: Span, ty: str }
+type Checker = { bindings: [Binding], errors: [CheckError] }
+
+fn checked(n: Node, ty: str, children: [CheckedNode]) -> CheckedNode {
+    { kind: n.kind, text: n.text, span: n.span, ty, declaration: n.span, children }
+}
+
+fn report(inout c: Checker, span: Span, message: str) -> unit {
+    c.errors.push!({ span, message, name: '', notes: [] })
+}
+
+fn unsupported(inout c: Checker, n: Node) -> CheckedNode {
+    c.report!(n.span, 'unsupported syntax in bootstrap checker')
+    checked(n, 'error', [])
+}
+
+# Look up both reads and assignment targets from the innermost scope out.
+fn resolve(inout c: Checker, n: Node) -> CheckedNode {
+    i := c.bindings.len()
+    while 0 < i {
+        i = i - 1
+        binding := c.bindings[i]
+        if binding.name == n.text {
+            result := checked(n, binding.ty, [])
+            result.declaration = binding.span
+            return result
+        }
+    }
+    c.errors.push!({ span: n.span, message: 'unknown name', name: n.text, notes: [] })
+    checked(n, 'error', [])
+}
+
+fn outputFunction(name: str) -> bool { name == 'print' or name == 'println' }
+
+fn bindingName(pattern: Node) -> bool {
+    # Pattern also represents literal tests. Use the lexer's distinction
+    # between identifiers and literals, including true and false.
+    if pattern.kind != 'Pattern' { return false }
+    lexer := newLexer(pattern.text, pattern.span.start)
+    lexer.nextToken!().kind == 'Ident'
+}
+
+fn declare(inout c: Checker, pattern: Node, ty: str, scopeStart: int) -> unit {
+    name := pattern.text
+    if name == '_' { return }
+    if not bindingName(pattern) {
+        c.report!(pattern.span, 'expected a binding name or wildcard')
+        return
+    }
+    if outputFunction(name) {
+        c.errors.push!({ span: pattern.span, message: 'cannot shadow', name, notes: [] })
+        return
+    }
+    i := scopeStart
+    while i < c.bindings.len() {
+        previous := c.bindings[i]
+        if previous.name == name {
+            c.errors.push!({
+                span: pattern.span, message: 'duplicate binding in this scope', name: '',
+                notes: [{ span: previous.span, message: 'first declared here' }],
+            })
+            return
+        }
+        i += 1
+    }
+    c.bindings.push!({ name, span: pattern.span, ty })
+}
+
+fn requireInt(inout c: Checker, value: CheckedNode) -> unit {
+    if value.ty == 'str' { c.report!(value.span, 'expected an integer, found a string') }
+    elif value.ty == 'bool' { c.report!(value.span, 'expected an integer, found a boolean') }
+    elif value.ty == 'unit' { c.report!(value.span, 'expected an integer, found unit') }
+}
+
+fn checkIntegerOp(inout c: Checker, n: Node, op: str, ty: str, depth: int) -> CheckedNode {
+    left := c.checkValue!(n.children[0], depth + 1)
+    c.requireInt!(left)
+    right := c.checkValue!(n.children[n.children.len() - 1], depth + 1)
+    c.requireInt!(right)
+    # Avoid a second type error at the parent when an operand failed.
+    if left.ty != 'int' or right.ty != 'int' { ty = 'error' }
+    result := checked(n, ty, [left, right])
+    result.text = op
+    result
+}
+
+fn checkCall(inout c: Checker, n: Node, depth: int) -> CheckedNode {
+    target := n.children[0]
+    args := n.children[1]
+    if n.children.len() != 2 or args.kind != 'Args' or target.kind != 'Ident' {
+        return c.unsupported!(n)
+    }
+    if not outputFunction(target.text) {
+        local := c.resolve!(target)
+        if local.ty != 'error' { c.report!(target.span, 'binding is not callable') }
+        return checked(n, 'error', [])
+    }
+    if args.children.len() != 1 {
+        c.report!(args.span, 'expected one argument')
+        return checked(n, 'error', [])
+    }
+    arg := c.checkValue!(args.children[0], depth + 1)
+    if arg.ty != 'int' and arg.ty != 'str' and arg.ty != 'error' {
+        c.report!(arg.span, 'expected an integer or string')
+    }
+    result := checked(n, 'unit', [arg])
+    result.text = target.text
+    result
+}
+
+fn checkValue(inout c: Checker, n: Node, depth: int) -> CheckedNode {
+    # A left-associated chain can be much deeper than the parser's call stack.
+    if depth == 192 {
+        c.report!(n.span, 'expression too deep in bootstrap checker')
+        return checked(n, 'error', [])
+    }
+    if n.kind == 'IntLit' { return checked(n, 'int', []) }
+    if n.kind == 'StrLit' { return checked(n, 'str', []) }
+    if n.kind == 'true' or n.kind == 'false' { return checked(n, 'bool', []) }
+    if n.kind == 'Ident' { return c.resolve!(n) }
+    if n.kind == 'Call' { return c.checkCall!(n, depth) }
+    if n.kind == 'Paren' {
+        inner := c.checkValue!(n.children[0], depth + 1)
+        return checked(n, inner.ty, [inner])
+    }
+    if n.kind == 'Infix' and n.text == '+' {
+        return c.checkIntegerOp!(n, '+', 'int', depth)
+    }
+    if n.kind == 'Compare' and n.children.len() == 3 and n.children[1].text == '<' {
+        return c.checkIntegerOp!(n, '<', 'bool', depth)
+    }
+    c.unsupported!(n)
+}
+
+fn checkAssignment(inout c: Checker, n: Node) -> CheckedNode {
+    if n.children[0].kind != 'Ident' or (n.text != '=' and n.text != '+=') {
+        return c.unsupported!(n)
+    }
+    target := c.resolve!(n.children[0])
+    value := c.checkValue!(n.children[1], 0)
+    if n.text == '+=' {
+        if target.ty != 'int' and target.ty != 'error' {
+            c.report!(target.span, '`+=` requires an integer binding')
+        }
+        c.requireInt!(value)
+    } elif target.ty != value.ty and target.ty != 'error' and value.ty != 'error' {
+        c.errors.push!({
+            span: value.span, message: 'assignment changes the type of the binding', name: '',
+            notes: [{ span: target.declaration, message: 'declared here' }],
+        })
+    }
+    checked(n, 'unit', [target, value])
+}
+
+fn checkStatement(inout c: Checker, n: Node, scopeStart: int) -> CheckedNode {
+    if n.kind == 'Bind' {
+        # The initializer may still refer to the outer binding of this name.
+        value := c.checkValue!(n.children[1], 0)
+        pattern := n.children[0]
+        c.declare!(pattern, value.ty, scopeStart)
+        return checked(n, 'unit', [checked(pattern, value.ty, []), value])
+    }
+    if n.kind == 'Assign' { return c.checkAssignment!(n) }
+    if n.kind == 'Loop' and n.text == 'while' {
+        condition := c.checkValue!(n.children[0], 0)
+        if condition.ty != 'bool' and condition.ty != 'error' {
+            c.report!(condition.span, 'expected a boolean condition')
+        }
+        body := c.checkBlock!(n.children[1])
+        return checked(n, 'unit', [condition, body])
+    }
+    c.checkValue!(n, 0)
+}
+
+fn checkBlock(inout c: Checker, n: Node) -> CheckedNode {
+    outer := c.bindings
+    block := checked(n, 'unit', [])
+    i := 0
+    while i < n.children.len() {
+        block.children.push!(c.checkStatement!(n.children[i], outer.len()))
+        i += 1
+    }
+    c.bindings = outer
+    block
+}
+
+fn newChecker() -> Checker { { bindings: [], errors: [] } }
+
+# Check a File from a successful parseFile. Only use the typed tree if
+# errors is empty. All spans retain the parser's global byte coordinates.
+pub fn checkFile(tree: Node) -> Checked {
+    c := newChecker()
+    result := c.checkBlock!(tree)
+    { tree: result, errors: c.errors }
+}

@@ -61,3 +61,21 @@ so it can share the input with the execution test. The suite also parses
 the compiler and both sketches through the last top-level item.
 
 Run a single parser case with `python3 tests/run.py tests/parser/operators.shk`.
+
+## Checker examples for bootstrap
+
+The default suite also builds the [checker driver](../shkc/check_main.shk)
+once and compares both output streams and the exit code. Run just this
+pass or select individual inputs with
+
+```sh
+python3 tests/run.py --checker
+python3 tests/run.py --checker examples/fibonacci.shk tests/cli/reject/string_add.shk
+```
+
+Keep expectations in [checker/](checker/). An arrow in a typed tree
+points from a name use to the half-open byte range of its declaration.
+Errors and notes also use half-open byte ranges. Checker-only cases
+have their own `.shk` files here. For a shared input, list its original
+path in `frontend` in [run.py](run.py) and use the same stem for the
+checker expectation.

@@ -1,0 +1,78 @@
+fn printSpan(span: Span) -> unit {
+    print(span.start)
+    print('..')
+    print(span.end)
+}
+
+fn dumpChecked(n: CheckedNode, depth: int) -> unit {
+    i := 0
+    while i < depth {
+        print('  ')
+        i += 1
+    }
+    print(n.kind)
+    print(' ')
+    printSpan(n.span)
+    if n.text != '' {
+        print(' ')
+        print(n.text)
+    }
+    print(' : ')
+    print(n.ty)
+    if n.kind == 'Ident' {
+        print(' -> ')
+        printSpan(n.declaration)
+    }
+    println('')
+    i = 0
+    while i < n.children.len() {
+        dumpChecked(n.children[i], depth + 1)
+        i += 1
+    }
+}
+
+fn diagnostic(level: str, span: Span, message: str, name: str) -> unit {
+    eprint(level)
+    eprint(' ')
+    eprint(span.start)
+    eprint('..')
+    eprint(span.end)
+    eprint(' ')
+    eprint(message)
+    if name != '' {
+        eprint(' `')
+        eprint(name)
+        eprint('`')
+    }
+    eprintln('')
+}
+
+parsed := parseFile(readStdin(), 0)
+if parsed.errors.len() != 0 {
+    i := 0
+    while i < parsed.errors.len() {
+        error := parsed.errors[i]
+        diagnostic('error', error.span, error.message, '')
+        i += 1
+    }
+    exit(1)
+}
+
+result := checkFile(parsed.tree)
+if result.errors.len() == 0 {
+    dumpChecked(result.tree, 0)
+} else {
+    i := 0
+    while i < result.errors.len() {
+        error := result.errors[i]
+        diagnostic('error', error.span, error.message, error.name)
+        j := 0
+        while j < error.notes.len() {
+            note := error.notes[j]
+            diagnostic('note', note.span, note.message, '')
+            j += 1
+        }
+        i += 1
+    }
+    exit(1)
+}

@@ -14,14 +14,14 @@ test can check its behavior.
 2. **Done — write the lexer and parser in Shakva.** Stage0 builds both.
    The [CLI suite](../tests/README.md) checks tokens, syntax trees and
    diagnostics against expected output.
-3. **Next — resolve names and check types in Shakva.** Start with the
-   [Fibonacci tree](../tests/parser/fibonacci.stdout) from `parseFile`.
-   Resolve each use of `a` and `b` to its binding, infer `int` for `next`
-   and check that the loop condition is boolean. Check diagnostics and
-   source spans for an [unknown name](../tests/cli/reject/unknown_name.shk),
-   a [binding outside its scope](../tests/cli/reject/out_of_scope.shk) and
-   [invalid addition](../tests/cli/reject/string_add.shk).
-4. **Emit C from Shakva.** Build the generator with stage0. Compile the
+3. **Done — resolve names and check types in Shakva for Fibonacci.** The
+   [checked tree](../tests/checker/fibonacci.stdout) links each use of
+   `a` and `b` to its binding, infers `int` for `next` and shows that the
+   loop condition has type `bool`. Tests check diagnostics and source spans
+   for an [unknown name](../tests/checker/unknown_name.stderr), a
+   [binding outside its scope](../tests/checker/out_of_scope.stderr) and
+   [invalid addition](../tests/checker/string_add.stderr).
+4. **Next — emit C from Shakva.** Build the generator with stage0. Compile the
    checked Fibonacci program to C, build it with `cc` and check the same
    output as in step 1. Extend the checker, generator and runtime together
    until they cover the compiler sources. Check the lexer and parser
@@ -96,8 +96,7 @@ The Shakva parser recognizes declarations, types, patterns, calls, operators
 and control flow, including syntax used only by the
 [earlier parser sketch](../shkc/sketches/parse.shk). It stops descending
 at 96 nested parses and limits successive operators and suffixes. Recovery
-resumes at a line break or semicolon. This is a syntax pass. Name lookup,
-type checking and C generation for this tree are still ahead.
+resumes at a line break or semicolon. Parsing checks syntax only.
 
 The Rust compiler builds a smaller subset. Supply files in one command.
 Declarations are visible throughout the package and top-level expressions
@@ -122,3 +121,19 @@ stage0 runs it immediately.
 
 See the [run commands](../README.md#parse-shakva-with-shakva) and
 [tree tests](../tests/README.md#parser-examples-for-bootstrap).
+
+## Checking Fibonacci in Shakva
+
+After a successful `parseFile`, pass its `tree` to
+[`checkFile`](../shkc/check.shk). Use the resulting [typed tree](adr/0008-checked-tree.md)
+only when `errors` is empty. Each `Ident` carries the global span of the
+declaration it reads or writes. A binding becomes visible after its
+initializer. Leaving a loop body restores the enclosing scope.
+
+The checker handles simple bindings and wildcards, `=`, `+=`, `while`,
+integer, boolean and string literals, parentheses, integer `+`, a single
+integer `<` and calls to `print` and `println`. Bindings, assignments and
+loops are supported as statements. Other parsed constructs produce
+diagnostics. The checker limits recursive expression visits to 192 levels.
+It preserves integer spellings and leaves representation limits to the
+backend. See the [checker tests](../tests/README.md#checker-examples-for-bootstrap).
