@@ -42,13 +42,25 @@ The [lexer sketch](../shkc/lex.shk) groups token kinds using these rules.
 
 ```shakva
 type Keyword = ...keywords
-type LitKind = 'IntLit' | 'FloatLit' | 'StrLit' | 'UnterminatedStrLit'
+type NumberKind = 'IntLit' | 'FloatLit'
 ```
 
 The spread in `...keywords` forms a union of string literal types from a
-constant list of spellings. A `LitKind` accepts the string `'IntLit'`
-directly. The lexer uses `'UnterminatedStrLit'` to distinguish a missing
-closing quote from a complete string literal.
+constant list of spellings. A `NumberKind` accepts the string `'IntLit'`
+directly.
+
+A union of records can use a shared field as a discriminant. For example,
+the lexer excludes `'StrLit'` from `PlainKind` and uses these records:
+
+```shakva
+type PlainToken = { kind: PlainKind, text: str, span: Span }
+type StrLit = { kind: 'StrLit', text: str, span: Span, terminated: bool }
+type Token = PlainToken | StrLit
+```
+
+Both variants expose `kind`, `text` and `span`. The possible values of
+`token.kind` form the union `PlainKind | 'StrLit'`. Only the string variant
+carries `terminated`. The parser matches the full record to inspect that flag.
 
 The [nominal types proposal](proposals/nominal-types.md) explores giving
 types with the same representation distinct identities.
@@ -223,7 +235,8 @@ These are the only valid escape sequences. Any other escape is an error.
 The lexer preserves the original spelling, including the quotes. For
 example, `'\0'` occupies four bytes in the source and represents a single
 byte in the string. The lexer stops before a line ending even when a
-backslash precedes it. A missing closing quote produces `UnterminatedStrLit`.
+backslash precedes it. A missing closing quote produces a `StrLit` with
+`terminated: false`.
 The [parser sketch](../shkc/parse.shk) checks escapes in complete literals
 when collecting tokens. In `'я\q'`, the error covers the backslash and
 `q` at byte offsets `[3, 5)` relative to the opening quote.
@@ -439,8 +452,8 @@ The `!` belongs to the call syntax. Both forms look up the name `f`.
 An `inout` receiver requires `!` and a value receiver forbids it.
 Explicit arguments follow the same rules as in a function call.
 
-In the [lexer sketch](../shkc/lex.shk), `lexer.scanToken!()` means
-`scanToken(inout lexer)`, while `lexer.peek()` means `peek(lexer)`.
+In the [lexer sketch](../shkc/lex.shk), `lexer.scanString!()` means
+`scanString(inout lexer)`, while `lexer.peek()` means `peek(lexer)`.
 In the [parser sketch](../shkc/parse.shk), `ctx.errors.push!(parseError)`
 means `push(inout ctx.errors, parseError)`.
 

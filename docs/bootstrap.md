@@ -36,8 +36,8 @@ and other features as the code needs them. Keep the
 [lexer cases](../tests/README.md#lexer-examples-for-bootstrap) independent
 of the compiler that produces the tokens.
 
-Before moving on to the parser, compare raw token kinds, text and spans
-with the expected sequences. Check that the lexer makes progress on
+Before moving on to the parser, compare raw token kinds, text, spans
+and string termination flags with the expected sequences. Check that the lexer makes progress on
 invalid input, preserves the original bytes and can scan Fibonacci and
 both compiler sketches. The [parser sketch](../shkc/parse.shk) still
 needs declaration, pattern and expression parsing before its syntax

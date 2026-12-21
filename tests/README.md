@@ -33,8 +33,11 @@ an expectation.
 ## Lexer examples for bootstrap
 
 [lexer.json](lexer.json) describes the raw output of the
-[Shakva lexer sketch](../shkc/lex.shk). Each pair gives a token kind and
-its exclusive end offset in UTF-8 bytes. The start is the previous end,
+[Shakva lexer sketch](../shkc/lex.shk). Each entry starts with a token kind
+and its exclusive end offset in UTF-8 bytes. Only `StrLit` has a third item,
+a boolean indicating whether the closing quote was found. For example,
+`["StrLit", 4, false]` ends at byte 4 without a closing quote.
+The start is the previous end,
 initially zero. Slice the original bytes to check the spelling. Add the
 file's global start to both offsets to check the span. For example, with
 a file starting at 7, the first token of `'я🙂'!=x` spans `[7, 15)`.

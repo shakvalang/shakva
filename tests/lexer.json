@@ -53,23 +53,31 @@
   },
   {
     "source": "'я🙂'!=x",
-    "tokens": [["StrLit", 8], ["!=", 10], ["Ident", 11], ["Eof", 11]]
+    "tokens": [["StrLit", 8, true], ["!=", 10], ["Ident", 11], ["Eof", 11]]
   },
   {
     "source": "'\\'\\\\\\n\\r\\t\\0'",
-    "tokens": [["StrLit", 14], ["Eof", 14]]
+    "tokens": [["StrLit", 14, true], ["Eof", 14]]
   },
   {
     "source": "'я\\q'",
-    "tokens": [["StrLit", 6], ["Eof", 6]]
+    "tokens": [["StrLit", 6, true], ["Eof", 6]]
   },
   {
     "source": "'я\\\r\nx",
-    "tokens": [["UnterminatedStrLit", 4], ["NewLine", 6], ["Ident", 7], ["Eof", 7]]
+    "tokens": [["StrLit", 4, false], ["NewLine", 6], ["Ident", 7], ["Eof", 7]]
   },
   {
     "source": "'x\\",
-    "tokens": [["UnterminatedStrLit", 3], ["Eof", 3]]
+    "tokens": [["StrLit", 3, false], ["Eof", 3]]
+  },
+  {
+    "source": "'' '",
+    "tokens": [["StrLit", 2, true], ["WS", 3], ["StrLit", 4, false], ["Eof", 4]]
+  },
+  {
+    "source": "'x\\'",
+    "tokens": [["StrLit", 4, false], ["Eof", 4]]
   },
   {
     "source": "🙂x",

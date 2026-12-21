@@ -6,13 +6,15 @@ pub fn parseFile(input) {
     loop {
         start := lexer.pos
         token := nextToken(inout lexer)
-        match token.kind {
-            'WS' => continue
-            'Comment' => continue
-            'StrLit' => checkEscapes(input, start, token.text, inout errors)
+        match token {
+            { kind: 'WS', text: _, span: _ } => continue
+            { kind: 'Comment', text: _, span: _ } => continue
+            { kind: 'StrLit', text, span: _, terminated: true } => {
+                checkEscapes(input, start, text, inout errors)
+            }
             _ => {}
         }
-        match lexicalError(token.kind) {
+        match lexicalError(token) {
             () => {}
             message => errors.push!({ message, span: token.span })
         }
@@ -49,10 +51,12 @@ fn validEscape(c) {
     c == '\'' or c == '\\' or c == 'n' or c == 'r' or c == 't' or c == '0'
 }
 
-fn lexicalError(kind) {
-    match kind {
-        'Unknown' => 'unknown character'
-        'UnterminatedStrLit' => 'unterminated string literal'
+fn lexicalError(token: Token) -> str | unit {
+    match token {
+        { kind: 'Unknown', text: _, span: _ } => 'unknown character'
+        { kind: 'StrLit', text: _, span: _, terminated: false } => {
+            'unterminated string literal'
+        }
         _ => ()
     }
 }
@@ -65,14 +69,14 @@ fn parseFileImpl(inout ctx) {
             eat(inout ctx)
             continue
         }
-        if lexicalError(firstToken(ctx).kind) is str {
+        if lexicalError(firstToken(ctx)) is str {
             recover(inout ctx)
             continue
         }
         item := try {
             parseFileItem(inout ctx)
         } catch { parseError } {
-            if lexicalError(firstToken(ctx).kind) is unit {
+            if lexicalError(firstToken(ctx)) is unit {
                 ctx.errors.push!(parseError)
             }
             recover(inout ctx)
@@ -81,7 +85,7 @@ fn parseFileImpl(inout ctx) {
         items.push!(item)
         if not atEof(ctx) and not seeingSemi(ctx) {
             token := firstToken(ctx)
-            if lexicalError(token.kind) is unit {
+            if lexicalError(token) is unit {
                 ctx.errors.push!({ message: 'expected a newline or `;`', span: token.span })
             }
             recover(inout ctx)

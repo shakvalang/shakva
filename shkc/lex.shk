@@ -17,29 +17,31 @@ const punctuation := [
 type Keyword = ...keywords
 type Punctuation = ...punctuation
 
-type LitKind = 'IntLit' | 'FloatLit' | 'StrLit' | 'UnterminatedStrLit'
-type SpecialToken = 'WS' | 'NewLine' | 'Comment' | 'Ident' | 'Unknown' | 'Eof'
-type TokenKind = SpecialToken | LitKind | Keyword | Punctuation | '_'
+type NumberKind = 'IntLit' | 'FloatLit'
+type SpecialKind = 'WS' | 'NewLine' | 'Comment' | 'Ident' | 'Unknown' | 'Eof'
+type PlainKind = SpecialKind | NumberKind | Keyword | Punctuation | '_'
+type TokenKind = PlainKind | 'StrLit'
+
+# Global UTF-8 byte positions, including an empty range at EOF.
+type Span = { start: int, end: int }
+type PlainToken = { kind: PlainKind, text: str, span: Span }
+type StrLit = { kind: 'StrLit', text: str, span: Span, terminated: bool }
+type Token = PlainToken | StrLit
 
 # input is a source file. pos is a file-relative UTF-8 byte offset.
 # input.span converts [start, end) to global byte positions, including
 # the empty range at EOF. Only file-relative offsets index input.text.
 pub fn newLexer(input) { { input, pos: 0, afterDot: false } }
 
-pub fn nextToken(inout lexer) {
+pub fn nextToken(inout lexer) -> Token {
     start := lexer.pos
-    kind := lexer.scanToken!()
-    # A line break can follow a selector, including after a comment.
-    if kind != 'WS' and kind != 'Comment' and kind != 'NewLine' {
-        lexer.afterDot = kind == '.'
-    }
-    span := lexer.input.span(start, lexer.pos)
-    text := lexer.input.text.sliceBytes(start, lexer.pos)
-    { kind, text, span }
-}
-
-fn scanToken(inout lexer) -> TokenKind {
-    match lexer.peek() {
+    kind := match lexer.peek() {
+        '\'' => {
+            terminated := lexer.scanString!()
+            lexer.afterDot = false
+            (text, span) := lexer.lexeme(start)
+            return { kind: 'StrLit', text, span, terminated }
+        }
         () => 'Eof'
         c if c.isNewLine() => {
             lexer.pos += c.byteLen()
@@ -56,11 +58,22 @@ fn scanToken(inout lexer) -> TokenKind {
             lexer.skipWhile!() { c => not c.isNewLine() }
             'Comment'
         }
-        '\'' => lexer.scanString!()
         c if c.isAsciiDigit() => lexer.scanNumber!()
         c if c.isIdentStart() => lexer.scanWord!()
         c => lexer.scanPunct!(c)
     }
+    # A line break can follow a selector, including after a comment.
+    if kind != 'WS' and kind != 'Comment' and kind != 'NewLine' {
+        lexer.afterDot = kind == '.'
+    }
+    (text, span) := lexer.lexeme(start)
+    { kind, text, span }
+}
+
+fn lexeme(lexer, start) -> (str, Span) {
+    text := lexer.input.text.sliceBytes(start, lexer.pos)
+    span := lexer.input.span(start, lexer.pos)
+    (text, span)
 }
 
 fn scanWord(inout lexer) {
@@ -105,7 +118,7 @@ fn scanNumber(inout lexer) {
 
 # Stop before a line ending, even after a backslash. The parser checks
 # escapes once while collecting tokens, before any lookahead.
-fn scanString(inout lexer) {
+fn scanString(inout lexer) -> bool {
     lexer.pos += 1  # Opening single quote.
     escaped := false
     loop {
@@ -117,7 +130,7 @@ fn scanString(inout lexer) {
                 if escaped {
                     escaped = false
                 } elif c == '\'' {
-                    return 'StrLit'
+                    return true
                 } elif c == '\\' {
                     escaped = true
                 }
@@ -125,7 +138,7 @@ fn scanString(inout lexer) {
         }
     }
 
-    'UnterminatedStrLit'
+    false
 }
 
 fn eatSpelling(inout lexer, spelling) {
