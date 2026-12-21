@@ -1,0 +1,31 @@
+docs/sylva.md
+  s_270af9dd8107d1::t_94c78687a320cd 3-5,7-9,55,58-62,66,87-88
+README.md
+  s_270af9dd8107d1::t_94c78687a320cd 3-6
+docs/bootstrap.md
+  s_270af9dd8107d1::t_94c78687a320cd 3-7,9,11-58,100
+docs/adr/0002-stage0-c.md
+  s_270af9dd8107d1::t_94c78687a320cd 5
+docs/adr/0007-self-host-through-c.md
+  s_270af9dd8107d1::t_94c78687a320cd 1-28
+docs/adr/README.md
+  s_270af9dd8107d1::t_94c78687a320cd 6,11
+AGENTS.md
+  s_270af9dd8107d1::t_94c78687a320cd 4-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb0a69cf4ebd05d589493b4aa89169e83896dcbf",
+  "prompts": {},
+  "sessions": {
+    "s_270af9dd8107d1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a299b9-8998-70b2-aeb6-09f61c6e6261",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
