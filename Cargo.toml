@@ -8,3 +8,4 @@ codespan-reporting = { version = "0.13" }
 indexmap = { version = "2" }
 tempfile = "3"
 thiserror = { version = "2" }
+unicode-ident = "1"

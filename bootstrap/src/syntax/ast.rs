@@ -18,8 +18,7 @@ pub struct Expr {
 #[derive(Debug)]
 pub enum ExprKind {
     Bind {
-        name: Spanned<Symbol>,
-        mutability: Mutability,
+        pat: Spanned<Pattern>,
         init: Box<Expr>,
     },
     Assign {
@@ -128,6 +127,8 @@ pub struct MatchArm {
 
 #[derive(Debug)]
 pub enum Pattern {
+    /// Matches any value without binding a name.
+    Wildcard,
     Ident(Symbol),
     LitConst {
         op: Option<Spanned<PrefixOp>>,
@@ -209,13 +210,6 @@ pub enum CompareOp {
     Lt,
     Le,
     Error,
-}
-
-/// Whether a binding permits reassignment.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mutability {
-    Immutable,
-    Mutable,
 }
 
 /// Assignment forms supported by stage0.

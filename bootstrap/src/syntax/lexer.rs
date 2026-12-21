@@ -4,6 +4,7 @@ use crate::{
     syntax::{Base, LitConstKind, Token, TokenKind},
 };
 use TokenKind::*;
+use unicode_ident::{is_xid_continue, is_xid_start};
 
 pub(crate) struct Lexer<'a> {
     rest: &'a str,
@@ -29,18 +30,33 @@ impl<'a> Lexer<'a> {
     }
 
     pub(crate) fn next_token(&mut self) -> Token {
-        let spaces = self.rest.len() - self.rest.trim_start().len();
-        let line_break_before = self.take(spaces).contains(['\n', '\r']);
+        let mut line_break_before = false;
+        loop {
+            let spaces = self.rest.len() - self.rest.trim_start().len();
+            line_break_before |= self.take(spaces).contains(['\n', '\r']);
+            if !self.rest.starts_with('#') {
+                break;
+            }
+            // Leave the line ending for the next whitespace pass.
+            let len = self.rest.find(['\n', '\r']).unwrap_or(self.rest.len());
+            self.take(len);
+        }
         let start = self.pos;
         let (kind, len) = match self.rest.chars().next() {
             None => (Eof, 0),
-            Some(c) if c == '_' || c.is_alphabetic() => {
+            Some(c) if c == '_' || is_xid_start(c) => {
                 let len = self
                     .rest
-                    .find(|c: char| c != '_' && !c.is_alphanumeric())
+                    .find(|c| !is_xid_continue(c))
                     .unwrap_or(self.rest.len());
                 let kind = match &self.rest[..len] {
-                    "mut" => MutKw,
+                    "_" => Wildcard,
+                    "const" => ConstKw,
+                    "type" => TypeKw,
+                    "pub" => PubKw,
+                    "fn" => FnKw,
+                    "inout" => InoutKw,
+                    "is" => IsKw,
                     "while" => WhileKw,
                     "if" => IfKw,
                     "else" => ElseKw,
@@ -62,7 +78,6 @@ impl<'a> Lexer<'a> {
                     "and" => AndKw,
                     "or" => OrKw,
                     "not" => NotKw,
-                    "ref" => RefKw,
                     _ => Ident,
                 };
                 (kind, len)
@@ -102,6 +117,66 @@ impl<'a> Lexer<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn classify_whole_words_before_matching_keywords() {
+        // arrange
+        let syms = SymbolInterner::new();
+        let cases = [
+            ("const", ConstKw),
+            ("type", TypeKw),
+            ("pub", PubKw),
+            ("fn", FnKw),
+            ("inout", InoutKw),
+            ("is", IsKw),
+            ("ref", Ident),
+            ("mut", Ident),
+            ("_", Wildcard),
+            ("_имя", Ident),
+            ("pub\u{301}", Ident),
+            ("if١", Ident),
+            ("\u{301}", Unknown),
+        ];
+        for (input, expected) in cases {
+            let mut lexer = Lexer::new(input, BytePos::from(0), &syms);
+
+            // act
+            let word = lexer.next_token();
+            let end = lexer.next_token();
+
+            // assert
+            assert_eq!(word.kind, expected, "{input:?}");
+            assert_eq!(end.kind, Eof, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn only_cr_and_lf_mark_line_breaks_in_trivia() {
+        // arrange
+        let syms = SymbolInterner::new();
+        let cases = [
+            ("\u{a0}\u{2028}x", Ident, false),
+            ("# я\r\n# second\nx", Ident, true),
+            ("# я\rx", Ident, true),
+            ("# я", Eof, false),
+            ("\n# я", Eof, true),
+        ];
+        for (input, kind, line_break) in cases {
+            let mut lexer = Lexer::new(input, BytePos::from(7), &syms);
+
+            // act
+            let token = lexer.next_token();
+
+            // assert
+            assert_eq!(token.kind, kind, "{input:?}");
+            assert_eq!(token.line_break_before, line_break, "{input:?}");
+            assert_eq!(
+                token.span.hi(),
+                BytePos::from(7 + input.len() as u32),
+                "{input:?}"
+            );
+        }
+    }
 
     #[test]
     fn token_spans_count_utf8_bytes_from_the_file_start() {

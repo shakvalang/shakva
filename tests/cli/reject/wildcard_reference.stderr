@@ -1,0 +1,6 @@
+error: wildcard `_` cannot be used as a value
+  ┌─ wildcard_reference.shk:2:9
+  │
+2 │ println(_)
+  │         ^
+

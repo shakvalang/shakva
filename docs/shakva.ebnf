@@ -18,19 +18,49 @@
  * ```
  *
  * SNAKE_UPPER_CASE production names are used to identify lexical (terminal) tokens. 
- * Non-terminals are in snake_case. Lexical tokens are enclosed in double quotes "".
+ * Non-terminals are in snake_case. Double quotes delimit fixed spellings in this grammar.
+ * In Shakva source, STR_LIT uses single quotes, as in 'hello'.
+ * See semantics.md for Unicode identifiers, whitespace, comments and escapes.
  * 
- * A newline may replace ";" between expressions or match arms.
+ * A newline may replace ";" between file items, expressions or match arms.
  * No newline may precede an infix, binding or assignment operator, or any call suffix.
+ * A newline may follow an infix operator or a field selector ".".
+ * After a field selector ".", scan decimal digits as INT_LIT even in p.0.1.
+ * Otherwise a decimal point may end a FLOAT_LIT (123.) unless immediately
+ * followed by an identifier start or another dot. Thus 123.f() calls f on
+ * an integer. Write (123.).f() or 123.0.f() for a float. Reject 123..f().
  *)
 
-shakva_file = [ exprs ] .
+shakva_file = [ file_item { ";" file_item } [ ";" ] ] .
+file_item   = const_decl | type_decl | fn_decl | expr .
 
+const_decl = "const" IDENT ":=" expr .
+type_decl  = "type" IDENT "=" type_expr .
+fn_decl    = [ "pub" ] "fn" IDENT "(" [ params ] ")" [ "->" type_expr ] body .
+params     = param { "," param } [ "," ] .
+param      = ( pat | "inout" IDENT ) [ ":" type_expr ] .
+
+(* any, never and unit are built-in type names. In a type, () means unit. *)
+(* -> associates right and binds less tightly than |. *)
+type_expr   = fn_type | union_type .
+fn_type     = "(" [ param_types ] ")" "->" type_expr .
+param_types = param_type { "," param_type } [ "," ] .
+param_type  = [ "inout" ] type_expr .
+union_type  = type_atom { "|" type_atom } .
+type_atom   = IDENT | STR_LIT | "..." IDENT | paren_type | tuple_type | record_type .
+paren_type  = "(" type_expr ")" .
+tuple_type  = "(" [ type_expr "," [ type_expr { "," type_expr } [ "," ] ] ] ")" .
+record_type = "{" [ type_field { "," type_field } [ "," ] ] "}" .
+type_field  = IDENT ":" type_expr .
+
+(* A trailing separator preserves the last expression's value. *)
 exprs = expr { ";" expr } [ ";" ] .
 
 expr = assign | bind | or_expr .
 
-assign    = IDENT assign_op expr .
+field     = IDENT | INT_LIT .
+place     = IDENT { "." field } .
+assign    = place assign_op expr .
 assign_op = "="
           | "+="
           | "-="
@@ -40,23 +70,28 @@ assign_op = "="
           | "**="
           | "//=" .
 
-bind = [ "mut" ] IDENT ":=" expr .
+bind = pat ":=" expr .
 
 (* or, and, additive and multiplicative operators associate left. Comparisons chain. *)
 or_expr      = and_expr { "or" and_expr } .
 and_expr     = not_expr { "and" not_expr } .
 not_expr     = "not" not_expr | compare_expr .
-compare_expr = add_expr { compare_op add_expr } .
-compare_op   = ">" | "<" | "==" | ">=" | "<=" .
+(* The sketches only need a single named type in an is test. *)
+compare_expr = add_expr ( "is" IDENT | { compare_op add_expr } ) .
+compare_op   = ">" | "<" | "==" | "!=" | ">=" | "<=" .
 add_expr     = mul_expr { ( "+" | "-" ) mul_expr } .
 mul_expr     = neg_expr { ( "*" | "/" | "//" | "%" ) neg_expr } .
 neg_expr     = "-" neg_expr | power_expr .
 power_expr   = call_expr [ "**" neg_expr ] .
 
 paren_expr = "(" expr ")" .
+tuple_expr = "(" [ expr "," [ expr { "," expr } [ "," ] ] ] ")" .
+list_expr = "[" [ expr { "," expr } [ "," ] ] "]" .
+record_expr = "{" [ field_init { "," field_init } [ "," ] ] "}" .
+field_init  = IDENT [ ":" expr ] .
 lit_expr   = INT_LIT
            | FLOAT_LIT
-           | STR_LIT 
+           | STR_LIT
            | "true" 
            | "false" .
 
@@ -64,6 +99,9 @@ ref_expr   = IDENT .
 
 call_expr = callee call_suffix .
 callee    = paren_expr
+          | tuple_expr
+          | list_expr
+          | record_expr
           | lit_expr
           | ref_expr
           | lambda_expr
@@ -79,40 +117,59 @@ callee    = paren_expr
           | try_expr
           | throw_expr .
 
-(* A trailing lambda joins the call immediately after paren_args; otherwise it starts a call. *)
-call_suffix = { lambda_expr } { paren_args { lambda_expr } } .
+(* A trailing lambda joins the call immediately after paren_args; otherwise it starts a call.
+ * Parse .name followed by paren_args as a method call. Use (x.name)() to call
+ * a field value. The ! in .name!() marks an inout receiver. *)
+call_suffix = { lambda_expr } { postfix { lambda_expr } } .
+postfix     = paren_args | "[" expr "]" | "." INT_LIT | "." IDENT [ [ "!" ] paren_args ] .
 
-paren_args = "(" [ expr { "," expr } [ "," ]] ")" .
+paren_args = "(" [ arg { "," arg } [ "," ] ] ")" .
+arg        = expr | "inout" place | "..." expr .
 
 body = "{" [ exprs ] "}" .
 
+(* At the outermost depth of a header_expr, "{" cannot start a record
+ * literal or a lambda, including a trailing lambda. Parentheses lift
+ * this restriction. *)
+header_expr = expr .
+
 if_expr     = if_branch { elif_branch } [ else_branch ] .
-if_branch   = "if" expr body .
-elif_branch = "elif" expr body .
+if_branch   = "if" header_expr body .
+elif_branch = "elif" header_expr body .
 else_branch = "else" body .
 
 lambda_expr   = "{" [ lambda_params ] "=>" [ exprs ] "}" .
-lambda_params = IDENT { "," IDENT } [ "," ] .
+lambda_params = lambda_param { "," lambda_param } [ "," ] .
+lambda_param  = pat | "inout" IDENT .
 
-match_expr = "match" scrutinee "{" match_arms "}" .
-(* At the scrutinee's outermost depth, call_suffix = { paren_args }. *)
-scrutinee  = expr .
+match_expr = "match" header_expr "{" match_arms "}" .
 match_arms = match_arm { ";" match_arm } [ ";" ] .
 match_arm  = pat [ guard ] "=>" arm_body .
 (* After an arm's =>, a leading "{" opens the arm body. *)
 arm_body   = expr | body .
 
-pat   = IDENT | [ "-" ] INT_LIT .
+(* A bare IDENT tests a visible constant or introduces a binding.
+ * (p) groups a pattern. (p,) matches a one-element tuple. *)
+pat        = "_" | IDENT | [ "-" ] INT_LIT | STR_LIT | "true" | "false"
+           | "(" pat ")" | tuple_pat | record_pat .
+tuple_pat  = "(" [ pat "," [ pat { "," pat } [ "," ] ] ] ")" .
+record_pat = "{" [ field_pat { "," field_pat } [ "," ] ] "}" .
+field_pat  = IDENT [ ":" pat ] .
 guard = "if" expr .
 
-for_expr      = "for" pat "in" expr [ guard ] body .
-while_expr    = "while" expr body .
-(* In source order, choose the longest break/return/throw operand or do-while condition that lets the whole file parse. *)
+for_expr      = "for" pat "in" header_expr [ "if" header_expr ] body .
+while_expr    = "while" header_expr body .
+
+(* The do-while condition and the operands of break, return and throw
+ * parse at the lowest precedence and inherit enclosing header restrictions. *)
 do_while_expr = "do" body "while" expr .
 loop_expr     = "loop" body .
 
 continue_expr = "continue" .
-(* A break, return, or throw operand must start on the keyword's line. *)
+(* A break, return or throw operand must start on the keyword's line.
+ * For break and return it is required exactly when the next token on that
+ * line can start an expression in context. A bare break or return cannot
+ * take a call suffix or serve as the left operand of an infix operator. *)
 break_expr    = "break" [ expr ] .
 return_expr   = "return" [ expr ] .
 throw_expr    = "throw" expr .

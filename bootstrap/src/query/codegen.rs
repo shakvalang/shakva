@@ -41,6 +41,11 @@ impl Generator {
     fn block(&mut self, program: &[Statement]) {
         for stmt in program {
             match stmt {
+                Statement::Discard(value) => {
+                    // Checked arithmetic can still fail when its result is discarded.
+                    let rhs = self.integer(value);
+                    writeln!(self.source, "(void){rhs};").unwrap();
+                }
                 Statement::Bind(id, value) | Statement::Assign(id, value) => {
                     let rhs = self.integer(value);
                     if matches!(stmt, Statement::Bind(..)) {

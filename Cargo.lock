@@ -282,6 +282,7 @@ dependencies = [
  "indexmap",
  "tempfile",
  "thiserror",
+ "unicode-ident",
 ]
 
 [[package]]

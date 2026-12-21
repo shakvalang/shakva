@@ -18,3 +18,6 @@ of [Shakva](docs/semantics.md). Bindings hold integers. Comparisons are
 limited to a single `<` in a `while` condition. Calls are limited to
 `print` and `println` with one integer argument. Both assignments and
 calls appear as standalone statements.
+
+Use `_ := expr` to evaluate an integer expression and discard its value.
+The wildcard binds no name. Checked arithmetic still runs in the initializer.

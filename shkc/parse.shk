@@ -1,144 +1,208 @@
-pub parseFile := { input =>
-    parseCtx := {
-        lexer: { input, pos: 0 }
-        errors: []
+pub fn parseFile(input) {
+    # Scan once so lookahead never repeats a lexical diagnostic.
+    lexer := newLexer(input)
+    tokens := []
+    errors := []
+    loop {
+        start := lexer.pos
+        token := nextToken(inout lexer)
+        match token {
+            { kind: 'WS', text: _, span: _ } => continue
+            { kind: 'Comment', text: _, span: _ } => continue
+            { kind: 'StrLit', text, span: _, terminated: true } => {
+                checkEscapes(input, start, text, inout errors)
+            }
+            _ => {}
+        }
+        match lexicalError(token) {
+            () => {}
+            message => errors.push!({ message, span: token.span })
+        }
+        tokens.push!(token)
+        if token.kind == 'Eof' {
+            break
+        }
     }
-    stmts := parseFileImpl(ref parseCtx)
-    { stmts, errors: parseCtx.errors }
+
+    parseCtx := { tokens, pos: 0, errors }
+    items := parseFileImpl(inout parseCtx)
+    { items, errors: parseCtx.errors }
 }
 
-parseFileImpl := { ctx => 
-    stmts := []
+# Check complete literals once, keeping the spelling for the syntax tree.
+fn checkEscapes(input, pos, text, inout errors) {
+    escaped := false
+    for c in text {
+        end := pos + c.byteLen()
+        if escaped {
+            if not validEscape(c) {
+                span := input.span(pos - 1, end)  # Include the one-byte backslash.
+                errors.push!({ message: 'unknown escape sequence', span })
+            }
+            escaped = false
+        } elif c == '\\' {
+            escaped = true
+        }
+        pos = end
+    }
+}
+
+fn validEscape(c) {
+    c == '\'' or c == '\\' or c == 'n' or c == 'r' or c == 't' or c == '0'
+}
+
+fn lexicalError(token: Token) -> str | unit {
+    match token {
+        { kind: 'Unknown', text: _, span: _ } => 'unknown character'
+        { kind: 'StrLit', text: _, span: _, terminated: false } => {
+            'unterminated string literal'
+        }
+        _ => ()
+    }
+}
+
+fn parseFileImpl(inout ctx) {
+    items := []
 
     while not atEof(ctx) {
-        stmt := try {
-            parseStmt(ref ctx)
-        } catch e {
-            ctx.errors.push(e.parseError)
-            recover(ref ctx)
+        if firstToken(ctx).kind == 'NewLine' {
+            eat(inout ctx)
             continue
         }
-        stmts.push(stmt)
+        if lexicalError(firstToken(ctx)) is str {
+            recover(inout ctx)
+            continue
+        }
+        item := try {
+            parseFileItem(inout ctx)
+        } catch { parseError } {
+            if lexicalError(firstToken(ctx)) is unit {
+                ctx.errors.push!(parseError)
+            }
+            recover(inout ctx)
+            continue
+        }
+        items.push!(item)
+        if not atEof(ctx) and not seeingSemi(ctx) {
+            token := firstToken(ctx)
+            if lexicalError(token) is unit {
+                ctx.errors.push!({ message: 'expected a newline or `;`', span: token.span })
+            }
+            recover(inout ctx)
+        } elif seeingSemi(ctx) {
+            eat(inout ctx)
+        }
     }
 
-    stmts
+    items
 }
 
-recover := { ctx => 
-    while not seeingSemi(ctx) {
-        eat(ref ctx)
+fn recover(inout ctx) {
+    while not atEof(ctx) and not seeingSemi(ctx) {
+        eat(inout ctx)
+    }
+    if seeingSemi(ctx) {
+        eat(inout ctx)
     }
 }
 
-parseStmt := { ctx => 
-    if seeingAssign(ctx) {
-        parseAssign(ctx)
-    } elif seeingBind(ctx) {
-        parseBind(ctx)
-    } elif seeingExpr(ctx) {
-        parseExpr(ctx)
-    } 
+fn parseFileItem(inout ctx) {
+    match firstToken(ctx).kind {
+        'const' => parseConstDecl(inout ctx)
+        'type' => parseTypeDecl(inout ctx)
+        'pub' => parseFnDecl(inout ctx)
+        'fn' => parseFnDecl(inout ctx)
+        _ => parseExpr(inout ctx)
+    }
 }
 
-parseAssign := { ctx =>
-    { lhs: parseIdent(ref ctx), op: parseAssignOp(ref ctx), rhs: parseExpr(ref ctx) }
+fn parseExpr(inout ctx) {
+    match tryAssignPrefix(inout ctx) {
+        { lhs, op } => return { lhs, op, rhs: parseExpr(inout ctx) }
+        () => {}
+    }
+
+    match tryBindPattern(inout ctx) {
+        { lhs } => ({ lhs, rhs: parseExpr(inout ctx) })
+        () => parseExprMinBp(inout ctx, 0)
+    }
 }
 
-parseBind := { ctx =>
-    { mod: parseModifier(ref ctx), lhs: parseIdent(ref ctx), rhs: parseExpr(ref ctx) }
+type AssignOp = '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '**=' | '//='
+
+# Read a path such as point.x or pair.0.1 without moving the real cursor
+# until the operator confirms the assignment.
+fn tryAssignPrefix(inout ctx) {
+    if firstToken(ctx).kind != 'Ident' {
+        return ()
+    }
+    probe := { tokens: ctx.tokens, pos: ctx.pos }
+    name := eat(inout probe)
+    fields := []
+    while firstToken(probe).kind == '.' {
+        eat(inout probe)
+        skipNewLines(inout probe)
+        match firstToken(probe).kind {
+            'Ident' => fields.push!(eat(inout probe))
+            'IntLit' => fields.push!(eat(inout probe))
+            _ => return ()
+        }
+    }
+    if firstToken(probe).kind is AssignOp {
+        op := eat(inout probe)
+        ctx.pos = probe.pos
+        return { lhs: { name, fields }, op }
+    }
+    ()
 }
 
-parseExpr := { ctx => parseExprMinBp(ctx, 0) }
-
-parseExprMinBp := { ctx, minBp =>
-    lhs := parseExprStart()
+# (x, y) can start either a tuple expression or a binding. tryParsePat
+# returns () on a mismatch. A successful parse returns a pattern node
+# even for the empty tuple. Keep speculative diagnostics local until :=.
+fn tryBindPattern(inout ctx) {
+    probe := { tokens: ctx.tokens, pos: ctx.pos, errors: [] }
+    match tryParsePat(inout probe) {
+        () => ()
+        pattern if firstToken(probe).kind == ':=' => {
+            eat(inout probe)
+            ctx.pos = probe.pos
+            for error in probe.errors {
+                ctx.errors.push!(error)
+            }
+            ({ lhs: pattern })
+        }
+        _ => ()
+    }
 }
 
-firstToken := { lexer => }
-
-secondToken := { lexer => }
-
-nextToken := { =>
-    
+fn parseExprMinBp(inout ctx, minBp) {
+    lhs := parseExprStart(inout ctx)
+    # TODO: Extend lhs with operators whose binding power reaches minBp.
+    lhs
 }
 
-type Token = 
-           # trivia
+fn firstToken(ctx) { ctx.tokens[ctx.pos] }
 
-           # A sequence of whitespace characters excluding CR (`\r`) and LF (`\n`).
-           | WS 
-           # A comment starting with `#`, excluding the terminating line ending.
-           | Comment
-           
-           # punct
-           
-           | ","
-           | ":"
-           | "."
-           | ";"
-           | "{"
-           | "}"
-           | "["
-           | "]"
-           | "("
-           | ")"
-           | "?"
-           | "!"
-           | "_"
-           | "->"
-           | "=>"
+fn atEof(ctx) { firstToken(ctx).kind == 'Eof' }
 
-           # operators
+fn skipNewLines(inout ctx) {
+    while firstToken(ctx).kind == 'NewLine' {
+        eat(inout ctx)
+    }
+}
 
-           | "+"
-           | "-"
-           | "*"
-           | "/"
-           | "%"
-           | "**"
-           | "//"
-           | ">"
-           | "<"
-           | "=="
-           | ">="
-           | "<="
-           
-           # bind operators
+fn seeingSemi(ctx) {
+    match firstToken(ctx).kind {
+        ';' => true
+        'NewLine' => true
+        _ => false
+    }
+}
 
-           | ":="
-
-           # assign operators
-
-           | "="
-           | "+="
-           | "-="
-           | "*="
-           | "/="
-           | "%="
-           | "*="
-           | "//="
-
-           | Lit(LitData)
-           | Ident(str)
-
-           # keywords
-
-           | "match"
-           | "if"
-           | "elif"
-           | "else"
-           | "mut"
-           | "and"
-           | "or"
-           | "for"
-           | "in"
-           | "while"
-           | "do"
-           | "not"
-
-           # special
-
-           # A character the lexer does not know.
-           | Unknown
-           # End of input.
-           | Eof
+fn eat(inout ctx) {
+    token := firstToken(ctx)
+    if token.kind != 'Eof' {
+        ctx.pos += 1
+    }
+    token
+}
