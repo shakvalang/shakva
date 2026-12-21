@@ -1,0 +1,76 @@
+tests/cli/reject/guard_type.shk
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1-5
+tests/cli/run/boolean_binding.shk
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1-5
+bootstrap/src/query/runtime.c
+  s_c37f89e8e4d468::t_1382d56c09b654 18-21
+README.md
+  s_c37f89e8e4d468::t_1df790ba828cf0 18,28-30,32-38
+tests/cli/reject/digit_argument.stderr
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1-6
+tests/cli/reject/digit_receiver.stderr
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1-6
+bootstrap/src/syntax/parse.rs
+  s_c37f89e8e4d468::t_1382d56c09b654 137
+  s_c37f89e8e4d468::t_b6ca0474afc0ec 119-124
+tests/cli/run/ascii_digit.shk
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1-11
+tests/cli/run/decimal_digits.shk
+  s_c37f89e8e4d468::t_b7943d9953aeb3 1-10
+tests/cli/run/guard_order.shk
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1-8
+bootstrap/src/query/analyze.rs
+  s_c37f89e8e4d468::t_1382d56c09b654 142-145,275-279,285-290,366,372,380-381,388-391,397-398
+  s_c37f89e8e4d468::t_8a88fa78539828 161,386,392
+  s_c37f89e8e4d468::t_b6ca0474afc0ec 20-21,23-34,39,46,61,157-160,185,208-209,222-224,280-284,291-297,363,369,376-378,383-385,387,393,401-404
+  s_c37f89e8e4d468::t_a56d465c919cf8 162-163
+tests/cli/reject/digit_argument.shk
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1
+tests/cli/run/decimal_digits.stdout
+  s_c37f89e8e4d468::t_b7943d9953aeb3 1
+bootstrap/src/query/codegen.rs
+  s_b6bfe0b3902968::t_ec9e8e0622b838 149
+  s_c37f89e8e4d468::t_1382d56c09b654 1,39,57-74,108,132-133,142-148,150-153,156,159-160
+tests/cli/reject/scalar_missing_arm.stderr
+  s_c37f89e8e4d468::t_1382d56c09b654 1
+tests/cli/reject/guard_fallback.shk
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1-4
+tests/cli/reject/guard_fallback.stderr
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1-6
+tests/cli/reject/guard_type.stderr
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1-6
+tests/cli/run/ascii_digit.stdout
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1
+tests/cli/run/boolean_binding.stdout
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1
+tests/cli/reject/digit_receiver.shk
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1
+tests/cli/reject/missing_comparison.stderr
+  s_c37f89e8e4d468::t_1382d56c09b654 1
+tests/cli/run/guard_order.stdout
+  s_c37f89e8e4d468::t_fd6c425ad6910d 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "92cdb019cc84d3c999196f5cfc7849c940806d27",
+  "prompts": {},
+  "sessions": {
+    "s_b6bfe0b3902968": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a289f4-3186-7750-8cea-ca886c506b7a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    },
+    "s_c37f89e8e4d468": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298ec-af69-78d2-8c7b-0c221ff06d67",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
