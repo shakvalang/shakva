@@ -21,7 +21,7 @@ In a type expression, `()` is a synonym for `unit`. In a value expression,
 
 `never` can appear anywhere a type is allowed, including as a return type,
 in an alias or as a type argument. A function returning `never` cannot
-return normally. For example, `type Impossible = never` gives the empty
+return normally. For example, `type Impossible := never` gives the empty
 type another name.
 
 ## Compile-time constants
@@ -33,16 +33,24 @@ type and to recognize words.
 
 ## Aliases and unions
 
-`type A = T` gives an existing type another name. An alias introduces no
-new type identity, constructor or namespace. A union `A | B` accepts
-values of either member directly. A string literal in a type expression
-denotes the type containing exactly that string.
+`type A := T` gives an existing type another name. An alias introduces no
+new type identity, constructor or namespace.
+
+```shakva
+type Integer := int
+type Point := { x: int, y: int }
+type Number := int | float
+type Callback := (int) -> unit
+```
+
+A union `A | B` accepts values of either member directly. A string literal
+in a type expression denotes the type containing exactly that string.
 
 The [lexer sketch](../shkc/sketches/lex.shk) groups token kinds using these rules.
 
 ```shakva
-type Keyword = ...keywords
-type NumberKind = 'IntLit' | 'FloatLit'
+type Keyword := ...keywords
+type NumberKind := 'IntLit' | 'FloatLit'
 ```
 
 The spread in `...keywords` forms a union of string literal types from a
@@ -53,9 +61,9 @@ A union of records can use a shared field as a discriminant. For example,
 the lexer excludes `'StrLit'` from `PlainKind` and uses these records:
 
 ```shakva
-type PlainToken = { kind: PlainKind, text: str, span: Span }
-type StrLit = { kind: 'StrLit', text: str, span: Span, terminated: bool }
-type Token = PlainToken | StrLit
+type PlainToken := { kind: PlainKind, text: str, span: Span }
+type StrLit := { kind: 'StrLit', text: str, span: Span, terminated: bool }
+type Token := PlainToken | StrLit
 ```
 
 Both variants expose `kind`, `text` and `span`. The possible values of
@@ -280,14 +288,27 @@ All offsets must lie on UTF-8 scalar boundaries within the string or at its end.
 
 ## Bindings and assignment
 
-`name := value` introduces a variable when the pattern binds `name`.
-Variables allow reassignment, including through named and positional fields.
-Bindings, simple assignments and compound assignments all evaluate to
-`()` and have type `unit`.
+`:=` introduces bindings. `=` updates an existing variable.
+
+| Syntax | Meaning |
+| --- | --- |
+| `x := expr` | Introduce a variable when the [pattern](#patterns-and-matching) binds `x`. |
+| `const x := expr` | Declare a [compile-time constant](#compile-time-constants). |
+| `type X := T` | Declare `X` as a [type alias](#aliases-and-unions) for `T`. |
+| `x = expr` | Assign a new value to `x`. |
+
+The `type` keyword makes the right-hand side a type expression. For
+example, `type X := Y` looks up a type named `Y`, while `x := y` reads
+the value of `y`.
 
 Scopes are lexical. An inner block may shadow an outer local binding.
-Assignment targets the nearest binding of that name.
+Assignment targets the nearest binding of that name. Assigning to an
+unknown name or a constant is a compile-time error. Variables allow
+reassignment through named and positional fields. Pattern bindings,
+simple assignments and compound assignments evaluate to `()` and have
+type `unit`.
 
+A variable declaration cannot create an alias for another variable.
 Initialization and assignment copy records, tuples and collections by
 value, including nested collections. Implementations may share storage
 as long as changes to one copy are invisible to the other.

@@ -1,5 +1,5 @@
-type A = { next: [B] }
-type B = { next: [A], value: int }
-type C = { next: [D] }
-type D = { next: [C], value: bool }
+type A := { next: [B] }
+type B := { next: [A], value: int }
+type C := { next: [D] }
+type D := { next: [C], value: bool }
 fn convert(a: A) -> C { a }

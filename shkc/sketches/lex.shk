@@ -14,19 +14,19 @@ const punctuation := [
     '(', ')', '[', ']', '{', '}', ',', ':', ';', '.', '?', '!', '|',
 ]
 
-type Keyword = ...keywords
-type Punctuation = ...punctuation
+type Keyword := ...keywords
+type Punctuation := ...punctuation
 
-type NumberKind = 'IntLit' | 'FloatLit'
-type SpecialKind = 'WS' | 'NewLine' | 'Comment' | 'Ident' | 'Unknown' | 'Eof'
-type PlainKind = SpecialKind | NumberKind | Keyword | Punctuation | '_'
-type TokenKind = PlainKind | 'StrLit'
+type NumberKind := 'IntLit' | 'FloatLit'
+type SpecialKind := 'WS' | 'NewLine' | 'Comment' | 'Ident' | 'Unknown' | 'Eof'
+type PlainKind := SpecialKind | NumberKind | Keyword | Punctuation | '_'
+type TokenKind := PlainKind | 'StrLit'
 
 # Global UTF-8 byte positions, including an empty range at EOF.
-type Span = { start: int, end: int }
-type PlainToken = { kind: PlainKind, text: str, span: Span }
-type StrLit = { kind: 'StrLit', text: str, span: Span, terminated: bool }
-type Token = PlainToken | StrLit
+type Span := { start: int, end: int }
+type PlainToken := { kind: PlainKind, text: str, span: Span }
+type StrLit := { kind: 'StrLit', text: str, span: Span, terminated: bool }
+type Token := PlainToken | StrLit
 
 # input is a source file. pos is a file-relative UTF-8 byte offset.
 # input.span converts [start, end) to global byte positions, including

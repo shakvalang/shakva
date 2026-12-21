@@ -1,3 +1,3 @@
-type A = { x: int }
-type B = { y: int }
+type A := { x: int }
+type B := { y: int }
 fn convert(a: A) -> B { a }

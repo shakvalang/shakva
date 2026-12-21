@@ -107,8 +107,10 @@ stage0 runs it immediately.
 - Named functions require explicit parameter and result types. They can
   call one another recursively. Use `return` or a final value expression.
   Control flow such as `if` and scalar `match` is statement-only in stage0.
-- Declare records before embedding them by value. Aliases for the same
-  [record type](semantics.md#tuples-and-records) share one C struct.
+- Stage0 supports only aliases for inline record types, as in
+  `type Point := { x: int, y: int }`. Declare records before embedding
+  them by value. Aliases for the same [record type](semantics.md#tuples-and-records)
+  share one C struct.
   Stage0 requires an expected type for record and list literals, for
   example in a function result or argument. It supports
   one list layer over a named record, `str`, `bool` or `int`. A record may

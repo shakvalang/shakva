@@ -1,3 +1,3 @@
 error 4..7 unexpected not operand
 error 17..18 unexpected operator after type test
-error 41..42 expected a function type
+error 42..43 expected a function type

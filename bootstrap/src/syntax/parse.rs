@@ -91,7 +91,7 @@ impl Parser<'_> {
 
     fn record(&mut self) -> Parsed<Record> {
         let name = self.require(Ident, "expected a record name")?;
-        self.require(Rebind, "expected `=`")?;
+        self.require(Bind, "expected `:=`")?;
         self.require(LBrace, "expected a record type")?;
         let mut fields = Vec::new();
         while self.current.kind != RBrace {

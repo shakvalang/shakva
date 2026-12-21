@@ -35,7 +35,7 @@ shakva_file = [ file_item { ";" file_item } [ ";" ] ] .
 file_item   = const_decl | type_decl | fn_decl | expr .
 
 const_decl = "const" IDENT ":=" expr .
-type_decl  = "type" IDENT "=" type_expr .
+type_decl  = "type" IDENT ":=" type_expr .
 fn_decl    = [ "pub" ] "fn" IDENT "(" [ params ] ")" [ "->" type_expr ] body .
 params     = param { "," param } [ "," ] .
 param      = ( pat | "inout" IDENT ) [ ":" type_expr ] .

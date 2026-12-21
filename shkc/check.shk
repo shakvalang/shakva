@@ -1,14 +1,14 @@
 # A local's declaration span identifies it even when a nested scope reuses
 # its spelling. Only Ident nodes need a link to a different source span.
-type CheckedNode = {
+type CheckedNode := {
     kind: str, text: str, span: Span, ty: str, declaration: Span, children: [CheckedNode],
 }
-type CheckNote = { span: Span, message: str }
-type CheckError = { span: Span, message: str, name: str, notes: [CheckNote] }
-type Checked = { tree: CheckedNode, errors: [CheckError] }
+type CheckNote := { span: Span, message: str }
+type CheckError := { span: Span, message: str, name: str, notes: [CheckNote] }
+type Checked := { tree: CheckedNode, errors: [CheckError] }
 
-type Binding = { name: str, span: Span, ty: str }
-type Checker = { bindings: [Binding], errors: [CheckError] }
+type Binding := { name: str, span: Span, ty: str }
+type Checker := { bindings: [Binding], errors: [CheckError] }
 
 fn checked(n: Node, ty: str, children: [CheckedNode]) -> CheckedNode {
     { kind: n.kind, text: n.text, span: n.span, ty, declaration: n.span, children }

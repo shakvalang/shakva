@@ -128,7 +128,7 @@ fn parseExpr(inout ctx) {
     }
 }
 
-type AssignOp = '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '**=' | '//='
+type AssignOp := '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '**=' | '//='
 
 # Read a path such as point.x or pair.0.1 without moving the real cursor
 # until the operator confirms the assignment.

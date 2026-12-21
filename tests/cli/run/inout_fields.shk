@@ -1,4 +1,4 @@
-type Point = { x: int, y: int }
+type Point := { x: int, y: int }
 fn point() -> Point { { x: 1, y: 2 } }
 fn swap(inout a: int, inout b: int) -> unit {
     saved := a

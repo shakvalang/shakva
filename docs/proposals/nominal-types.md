@@ -5,22 +5,26 @@
 [lexer](../../shkc/sketches/lex.shk) and [parser](../../shkc/sketches/parse.shk) use string
 literal types for token kinds and need no nominal types.
 
+In this proposal, `nominal A := T` is provisional notation for a distinct
+type. The declaration syntax remains open. In Shakva, `type A := T` always
+introduces a transparent alias.
+
 ## Identity and operations
 
 Two values can share a representation while serving different purposes.
 For example, a file ID and a byte offset may both be integers. Giving each
 a distinct type lets the compiler catch an accidental substitution.
 
-`type A := T` declares a fresh nominal type with representation `T`.
+`nominal A := T` declares a fresh nominal type with representation `T`.
 The representation determines the constructor, fields and patterns.
 Ordinary nominal declarations introduce no namespace.
 There is no implicit conversion in either direction. Operations on `T`
 do not automatically apply to `A`.
 
 ```shakva
-type UserId := int
-type Id = UserId
-type Key = Id | '_'
+nominal UserId := int
+type Id := UserId
+type Key := Id | '_'
 
 id := UserId(42)
 UserId(n) := id
@@ -44,22 +48,22 @@ A possible nominal representation of literal tokens illustrates how an
 alias groups values and a nominal type wraps them.
 
 ```shakva
-type IntLit := ()
-type FloatLit := ()
-type StrLit := { terminated: bool }
-type LitKind = IntLit | FloatLit | StrLit
-type Literal := LitKind
+nominal IntLit := ()
+nominal FloatLit := ()
+nominal StrLit := { terminated: bool }
+type LitKind := IntLit | FloatLit | StrLit
+nominal Literal := LitKind
 ```
 
 `IntLit` and `FloatLit` are distinct even though both have the empty tuple
 as their representation. `LitKind` accepts either directly. `Literal` wraps
-one `LitKind`, as in `Literal(IntLit)`. Likewise, `type A := X | Y` wraps a
+one `LitKind`, as in `Literal(IntLit)`. Likewise, `nominal A := X | Y` wraps a
 value of the existing union `X | Y`. It declares neither `X` nor `Y`.
 
 ```shakva
-type Impossible = never
-type A := never
-type B := never
+type Impossible := never
+nominal A := never
+nominal B := never
 ```
 
 `Impossible` names `never`. The constructors of `A` and `B` each require a
@@ -73,11 +77,11 @@ distinguishes a one-element tuple `(x,)` from a grouped value `(x)`.
 
 | Declaration | Construction | Binding pattern | Fields |
 | --- | --- | --- | --- |
-| `type End := ()` | `End` | `End` | None |
-| `type Id := int` | `Id(42)` | `Id(n)` | None |
-| `type Box := (int,)` | `Box(42)` | `Box(n)` | `.0` |
-| `type Pair := (int, str)` | `Pair(1, 'a')` | `Pair(i, s)` | `.0`, `.1` |
-| `type Point := { x: int, y: int }` | `Point { x: 1, y: 2 }` | `Point { x, y }` | `.x`, `.y` |
+| `nominal End := ()` | `End` | `End` | None |
+| `nominal Id := int` | `Id(42)` | `Id(n)` | None |
+| `nominal Box := (int,)` | `Box(42)` | `Box(n)` | `.0` |
+| `nominal Pair := (int, str)` | `Pair(1, 'a')` | `Pair(i, s)` | `.0`, `.1` |
+| `nominal Point := { x: int, y: int }` | `Point { x: 1, y: 2 }` | `Point { x, y }` | `.x`, `.y` |
 
 A constructor with data is a first-class function. For example,
 `ids := numbers.map(UserId)` applies the constructor to each number.
@@ -88,7 +92,7 @@ A tuple constructor takes one argument per component. Spread a tuple
 explicitly to supply those arguments in order.
 
 ```shakva
-type Pair := (int, str)
+nominal Pair := (int, str)
 args := (1, 'a')
 pair := Pair(...args)
 pair.0 += 1
@@ -104,9 +108,9 @@ To find the fields of a nominal type, expand aliases in its representation
 and stop at the first nominal type reached.
 
 ```shakva
-type Coordinates = { x: int, y: int }
-type Point := Coordinates
-type Position := Point
+type Coordinates := { x: int, y: int }
+nominal Point := Coordinates
+nominal Position := Point
 
 position := Position(Point { x: 1, y: 2 })
 Position(p) := position
@@ -127,19 +131,19 @@ type error. Similarly, a `Point` requires `Point { x, y }`. The pattern
 `{ x, y }` only matches a structural record. Field patterns can nest.
 
 ```shakva
-type UserId := int
-type User := { id: UserId, name: str }
+nominal UserId := int
+nominal User := { id: UserId, name: str }
 user := User { id: UserId(42), name: 'Alice' }
 User { id: UserId(n), name } := user
 ```
 
 ## Proposed grammar changes
 
-The following alternatives would extend `type_decl`, `callee` and `pat`
+The following alternatives would extend `file_item`, `callee` and `pat`
 in the [grammar](../shakva.ebnf).
 
 ```ebnf
-nominal_decl = "type" IDENT ":=" type_expr .
+nominal_decl = "nominal" IDENT ":=" type_expr .
 nominal_record_expr = IDENT record_expr .
 nominal_pat = IDENT "(" pat { "," pat } [ "," ] ")" | IDENT record_pat .
 ```
