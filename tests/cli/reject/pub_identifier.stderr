@@ -1,4 +1,4 @@
-error: expected a binding, assignment, call or `while`
+error: expected a binding, assignment, call, `while`, `loop`, `break` or `match`
   ┌─ pub_identifier.shk:1:1
   │
 1 │ pub := 1

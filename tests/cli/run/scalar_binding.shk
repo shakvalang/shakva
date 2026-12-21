@@ -1,0 +1,11 @@
+c := 7
+item := '🙂'.scalarAt(0)
+match item {
+    () => println(0)
+    c => {
+        println(c.byteLen())
+        item = c.scalarAt(c.byteLen())
+    }
+}
+println(c)
+match item { () => println(1); _ => println(0) }

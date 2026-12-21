@@ -90,27 +90,102 @@ impl Parser<'_> {
         Ok(exprs)
     }
 
+    fn body(&mut self, depth: usize) -> Parsed<Spanned<Body>> {
+        let open = self.require(LBrace, "expected `{`")?;
+        let exprs = self.sequence(RBrace, depth + 1)?;
+        let close = self.require(RBrace, "expected `}`")?;
+        Ok(Spanned {
+            value: Body { exprs },
+            span: through(open.span, close.span),
+        })
+    }
+
+    fn match_arm(&mut self, depth: usize) -> Parsed<Spanned<MatchArm>> {
+        let token = self.bump();
+        let mut span = token.span;
+        let value = match token.kind {
+            LParen => {
+                span = through(
+                    span,
+                    self.require(RParen, "expected `)` in unit pattern")?.span,
+                );
+                Pattern::Unit
+            }
+            Ident => Pattern::Ident(token.sym),
+            Wildcard => Pattern::Wildcard,
+            _ => return Err(Diag::error(span, "expected `()`, a name or `_`")),
+        };
+        let pat = Spanned { value, span };
+        self.require(FArrow, "expected `=>` after pattern")?;
+        let body = if self.current.kind == LBrace {
+            self.body(depth)?
+        } else {
+            let expr = self.statement(depth + 1)?;
+            Spanned {
+                span: expr.span,
+                value: Body { exprs: vec![expr] },
+            }
+        };
+        Ok(Spanned {
+            span: through(span, body.span),
+            value: MatchArm {
+                pat,
+                guard: None,
+                body,
+            },
+        })
+    }
+
     fn statement(&mut self, depth: usize) -> Parsed<Expr> {
         let start = self.current.span;
-        if self.current.kind == WhileKw {
+        if depth >= MAX_DEPTH {
+            return Err(Diag::error(start, "stage0 nesting limit exceeded"));
+        }
+        if self.current.kind == BreakKw {
             self.bump();
-            let cond = Box::new(self.expr(0, depth)?);
-            let open = self.require(LBrace, "expected `{` after condition")?;
-            let exprs = self.sequence(RBrace, depth + 1)?;
-            let close = self.require(RBrace, "expected `}`")?;
-            let body = Spanned {
-                value: Body { exprs },
-                span: through(open.span, close.span),
-            };
             return Ok(Expr {
-                kind: ExprKind::While { cond, body },
+                kind: ExprKind::Break { expr: None },
+                span: start,
+            });
+        }
+        if matches!(self.current.kind, WhileKw | LoopKw) {
+            let keyword = self.bump();
+            let cond = if keyword.kind == WhileKw {
+                Some(Box::new(self.expr(0, depth)?))
+            } else {
+                None
+            };
+            let body = self.body(depth)?;
+            let span = through(start, body.span);
+            let kind = match cond {
+                Some(cond) => ExprKind::While { cond, body },
+                None => ExprKind::Loop { body },
+            };
+            return Ok(Expr { kind, span });
+        }
+        if self.current.kind == MatchKw {
+            self.bump();
+            let scrutinee = Box::new(self.expr(0, depth)?);
+            self.require(LBrace, "expected `{` after match value")?;
+            let mut arms = Vec::new();
+            while !matches!(self.current.kind, RBrace | Eof) {
+                arms.push(self.match_arm(depth + 1)?);
+                if self.current.kind == Semi {
+                    self.bump();
+                } else if self.current.kind != RBrace && !self.current.line_break_before {
+                    return Err(Diag::error(self.current.span, "expected a newline or `;`"));
+                }
+            }
+            let close = self.require(RBrace, "expected `}`")?;
+            return Ok(Expr {
+                kind: ExprKind::Match { scrutinee, arms },
                 span: through(start, close.span),
             });
         }
         if !matches!(self.current.kind, Ident | Wildcard) {
             return Err(Diag::error(
                 start,
-                "expected a binding, assignment, call or `while`",
+                "expected a binding, assignment, call, `while`, `loop`, `break` or `match`",
             ));
         }
         let head = self.bump();
@@ -233,11 +308,20 @@ impl Parser<'_> {
                     ));
                 }
                 self.require(LParen, "expected `(` after method name")?;
-                let close = self.require(RParen, "expected a method call with no arguments")?;
+                let mut args = Vec::new();
+                while self.current.kind != RParen {
+                    args.push(self.expr(0, depth)?);
+                    if self.current.kind != Comma {
+                        break;
+                    }
+                    self.bump();
+                }
+                let close = self.require(RParen, "expected `)` after method arguments")?;
                 lhs = Expr {
                     span: through(lhs.span, close.span),
                     kind: ExprKind::MethodCall {
                         receiver: Box::new(lhs),
+                        args,
                         name: Spanned {
                             value: name.sym,
                             span: name.span,

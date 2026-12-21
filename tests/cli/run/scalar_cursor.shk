@@ -1,0 +1,9 @@
+text := '7я\0€🙂'
+pos := 0
+loop {
+    println(pos)
+    match text.scalarAt(pos) {
+        () => break
+        c => pos += c.byteLen()
+    }
+}

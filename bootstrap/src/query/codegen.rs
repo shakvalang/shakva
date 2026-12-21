@@ -1,4 +1,4 @@
-use super::{Integer, Output, Statement, StrValue, Value};
+use super::{Integer, Output, Scalar, Statement, StrValue, Value};
 use std::fmt::Write;
 
 pub(crate) fn codegen_package(program: &[Statement]) -> String {
@@ -38,6 +38,18 @@ impl Generator {
         match value {
             Value::Int(n) => self.integer(n),
             Value::Str(text) => string(text),
+            Value::Scalar(scalar) => self.scalar(scalar),
+        }
+    }
+
+    fn scalar(&mut self, scalar: &Scalar) -> String {
+        match scalar {
+            Scalar::Local(id) => format!("v{id}"),
+            Scalar::At(text, pos) => {
+                let text = string(text);
+                let pos = self.integer(pos);
+                format!("scalar_at({text}, {pos})")
+            }
         }
     }
 
@@ -75,7 +87,7 @@ impl Generator {
                     if matches!(stmt, Statement::Bind(..)) {
                         self.source.push_str(match value {
                             Value::Int(_) => "int64_t ",
-                            Value::Str(_) => "shk_str ",
+                            Value::Str(_) | Value::Scalar(_) => "shk_str ",
                         });
                     }
                     writeln!(self.source, "v{id} = {rhs};").unwrap();
@@ -87,6 +99,31 @@ impl Generator {
                         Output::Println => "\\n",
                     };
                     writeln!(self.source, r#"printf("%" PRId64 "{suffix}", {arg});"#).unwrap();
+                }
+                Statement::Break => self.source.push_str("break;\n"),
+                Statement::Loop(body) => {
+                    self.source.push_str("for (;;) {\n");
+                    self.block(body);
+                    self.source.push_str("}\n");
+                }
+                Statement::MatchScalar {
+                    scalar,
+                    eof,
+                    binding,
+                    body,
+                } => {
+                    let value = self.scalar(scalar);
+                    let temp = self.next_temp;
+                    self.next_temp += 1;
+                    writeln!(self.source, "shk_str t{temp} = {value};").unwrap();
+                    writeln!(self.source, "if (t{temp}.data == NULL) {{").unwrap();
+                    self.block(eof);
+                    self.source.push_str("} else {\n");
+                    if let Some(id) = binding {
+                        writeln!(self.source, "shk_str v{id} = t{temp};").unwrap();
+                    }
+                    self.block(body);
+                    self.source.push_str("}\n");
                 }
                 Statement::While(lhs, rhs, body) => {
                     // Temporaries in the condition must be recomputed on every iteration.

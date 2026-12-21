@@ -1,0 +1,6 @@
+error: unknown name `c`
+  ┌─ scalar_scope.shk:2:9
+  │
+2 │ println(c.byteLen())
+  │         ^
+

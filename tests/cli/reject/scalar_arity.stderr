@@ -1,0 +1,6 @@
+error: `scalarAt` expects one byte offset
+  ┌─ scalar_arity.shk:1:6
+  │
+1 │ _ := 'a'.scalarAt()
+  │      ^^^^^^^^^^^^^^
+
