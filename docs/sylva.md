@@ -1,13 +1,12 @@
 # Designing Sylva
 
-Sylva will execute bytecode produced by the Shakva compiler. The first
-[bootstrap check](bootstrap.md) for Sylva is to run a small program twice.
-Write its bytecode by hand, then generate it with a compiler written in
-Shakva and built by stage0. Check both runs against the same expected output.
+Start Sylva after the Shakva compiler [can rebuild itself through C](bootstrap.md#checking-self-hosting).
+Write the interpreter in Shakva and build it with the self-hosted compiler's
+C backend. The instruction model remains open.
 
-Start with an interpreter in Rust. Revisit implementing Sylva in Shakva
-if the language gains the low-level facilities the VM needs. The compiler
-can rebuild itself on a VM that stays in Rust.
+For the first check, run a small program twice on Sylva. Write its bytecode
+by hand, then generate it with a new backend in the Shakva compiler. Check
+both runs against the same expected output.
 
 ## How to work through a design choice
 
@@ -53,19 +52,18 @@ questions as the compiler needs more of Shakva.
 8. **Bytecode format.** Encode and decode the hand-written instructions.
    Decide how to refer to constants and functions, how to group them in
    modules and how to identify incompatible formats.
-9. **Interpreter.** Run the hand-written program in Rust and compare the
+9. **Interpreter.** Run the hand-written bytecode on Sylva and compare the
    result with the prediction. Check that malformed bytecode produces a
    diagnostic, for example when an instruction lacks an operand.
-10. **Bytecode generator.** Start from the tree returned by
-    [`parseFile`](../shkc/parse.shk). Resolve names, check types and emit
-    instructions in Shakva. Run the generated program on Sylva and check
-    the same output as in step 9.
-11. **Self-hosting.** Extend the compiler and VM until the compiler can
-    compile its own sources to bytecode. Run that compiler on Sylva, rebuild
+10. **Bytecode generator.** Reuse the compiler's name resolution and
+    type checking. Emit instructions for the checked program, run it on
+    Sylva and check the same output as in step 9.
+11. **Run the compiler on Sylva.** Extend the backend and VM until the
+    compiler can compile itself to bytecode. Run that compiler on Sylva, rebuild
     it and run the same tests on both builds. Compare the bytecode too if
     generation is deterministic.
 
-## Call frames for the next discussion
+## Call frame example
 
 The choice between stack, register and mixed instructions is open. An
 operand stack holds intermediate values. A call stack keeps track of
@@ -86,7 +84,7 @@ fn calculate(x: int) -> int {
 println(calculate(5))
 ```
 
-Pause inside `double`. Draw the two bindings named `x` as indices in a Rust
-array. Where does the VM remember that `calculate` still has to add one?
+Pause inside `double`. Draw the two bindings named `x` as indices in a list
+of values. Where does the VM remember that `calculate` still has to add one?
 Follow the return value `10` back to the caller, identify which slots can
 be reused and check that the program prints `11` followed by a newline.

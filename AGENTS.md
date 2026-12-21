@@ -1,8 +1,9 @@
 # Shakva
 
 Shakva aims to fit its creator's personal projects, including everyday tools,
-desktop and web apps, backend services and small indie games. The long-term
-goal is a self-hosted compiler targeting bytecode for the planned Sylva VM.
+desktop and web apps, backend services and small indie games. The next goal
+is to rebuild the Shakva compiler from its own sources through C. Develop
+the planned Sylva VM in Shakva after self-hosting.
 
 ## Compiler development
 
