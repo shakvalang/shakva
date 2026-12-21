@@ -1,0 +1,6 @@
+error: value has an incompatible type
+  ┌─ record_field_type.shk:5:25
+  │
+5 │ fn convert(a: A) -> C { a }
+  │                         ^
+

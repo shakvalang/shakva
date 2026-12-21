@@ -1,7 +1,7 @@
 use std::fmt::Write;
 use unicode_ident::{is_xid_continue, is_xid_start};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub(super) enum Type {
     Unit,
     Int,
@@ -13,7 +13,7 @@ pub(super) enum Type {
 }
 
 // Stage0 supports a single list layer. Records can in turn contain lists.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub(super) enum Element {
     Int,
     Bool,

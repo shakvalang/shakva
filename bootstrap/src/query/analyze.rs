@@ -20,6 +20,7 @@ struct Binding {
 struct Analyzer<'a> {
     syms: &'a SymbolInterner,
     file: &'a ShakvaFile,
+    record_ids: HashMap<Symbol, usize>,
     scopes: Vec<HashMap<Symbol, Binding>>,
     next_id: usize,
     loop_depth: usize,
@@ -46,6 +47,12 @@ pub(crate) fn compile_package(
             Analyzer {
                 syms: &ci.syms,
                 file: &file,
+                record_ids: file
+                    .records
+                    .iter()
+                    .enumerate()
+                    .map(|(i, r)| (r.name.sym, i))
+                    .collect(),
                 scopes: vec![],
                 next_id: 0,
                 loop_depth: 0,
@@ -66,13 +73,15 @@ impl Analyzer<'_> {
             "str" => Element::Str,
             "bool" => Element::Bool,
             "unit" if !name.list => return Ok(Unit),
-            _ => Element::Record(
-                self.file
-                    .records
-                    .iter()
-                    .position(|r| r.name.sym == name.name.sym)
-                    .ok_or_else(|| Diag::error(name.name.span, format!("unknown type `{text}`")))?,
-            ),
+            _ => {
+                let Some(&id) = self.record_ids.get(&name.name.sym) else {
+                    return Err(Diag::error(
+                        name.name.span,
+                        format!("unknown type `{text}`"),
+                    ));
+                };
+                Element::Record(id)
+            }
         };
         Ok(if name.list {
             List(element)
@@ -104,11 +113,31 @@ impl Analyzer<'_> {
                     .label(previous, "first declared here"));
             }
         }
+        self.resolve_record_aliases()?;
         for (i, record) in self.file.records.iter().enumerate() {
+            if self.record_ids[&record.name.sym] != i {
+                continue;
+            }
             self.out.line("typedef struct {");
             if record.fields.is_empty() {
                 self.out.line("int unused;");
             }
+            for (j, (_, name)) in record.fields.iter().enumerate() {
+                let ty = self.resolve(name)?;
+                self.out.line(format!("{} f{j};", ty.c()));
+            }
+            self.out.line(format!("}} R{i};"));
+        }
+        for i in 0..self.file.constants.len() {
+            self.out.line(format!("static list k{i};"));
+        }
+        Ok(())
+    }
+
+    fn resolve_record_aliases(&mut self) -> Checked<()> {
+        let mut records = Vec::new();
+        for (i, record) in self.file.records.iter().enumerate() {
+            let mut fields = Vec::new();
             for (j, (field, name)) in record.fields.iter().enumerate() {
                 if record.fields[..j].iter().any(|(f, _)| f.sym == field.sym) {
                     return Err(Diag::error(field.span, "duplicate field"));
@@ -120,12 +149,40 @@ impl Analyzer<'_> {
                         "stage0 requires nested records to be defined first",
                     ));
                 }
-                self.out.line(format!("{} f{j};", ty.c()));
+                fields.push((field.sym, ty));
             }
-            self.out.line(format!("}} R{i};"));
+            fields.sort_by_cached_key(|(name, _)| self.syms.spelling(*name));
+            records.push(fields);
         }
-        for i in 0..self.file.constants.len() {
-            self.out.line(format!("static list k{i};"));
+
+        // Lists can make records mutually recursive. Start with one group and
+        // split it until even differences in nested fields have propagated.
+        // The first declaration in each group supplies the C field order.
+        let mut layouts = vec![0; records.len()];
+        loop {
+            let mut groups = HashMap::new();
+            let mut next = Vec::with_capacity(records.len());
+            for (i, fields) in records.iter().enumerate() {
+                let key = fields
+                    .iter()
+                    .map(|&(field, ty)| {
+                        let ty = match ty {
+                            Record(id) => Record(layouts[id]),
+                            List(Element::Record(id)) => List(Element::Record(layouts[id])),
+                            other => other,
+                        };
+                        (field, ty)
+                    })
+                    .collect::<Vec<_>>();
+                next.push(*groups.entry(key).or_insert(i));
+            }
+            if next == layouts {
+                break;
+            }
+            layouts = next;
+        }
+        for id in self.record_ids.values_mut() {
+            *id = layouts[*id];
         }
         Ok(())
     }

@@ -99,6 +99,10 @@ distinguishes a one-element tuple `(x,)` from a grouped value `(x)`.
 Tuple fields use zero-based indices. Record fields use names. Given
 bindings `x` and `y`, `{ y, x }` means `{ y: y, x: x }`.
 
+Two record types are identical when they have the same field names and
+the corresponding fields have identical types. Field order and alias
+names do not affect type identity.
+
 ```shakva
 pair := (1, 'a')
 pair.0 += 1

@@ -1,0 +1,7 @@
+type Point = { x: int, y: int }
+type Size = { y: int, x: int }
+type A = { value: Point }
+type B = { value: Size }
+fn make() -> B { { value: { y: 5, x: 3 } } }
+fn convert(b: B) -> A { b }
+println(convert(make()).value.y)

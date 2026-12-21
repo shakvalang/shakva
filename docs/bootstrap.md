@@ -60,9 +60,10 @@ stage0 runs it immediately.
 - Named functions require explicit parameter and result types. They can
   call one another recursively. Use `return` or a final value expression.
   Control flow such as `if` and scalar `match` is statement-only in stage0.
-- Declare records before embedding them by value. Stage0 checks record
-  types by declaration and requires an expected type for record and list
-  literals, for example in a function result or argument. It supports
+- Declare records before embedding them by value. Aliases for the same
+  [record type](semantics.md#tuples-and-records) share one C struct.
+  Stage0 requires an expected type for record and list literals, for
+  example in a function result or argument. It supports
   one list layer over a named record, `str`, `bool` or `int`. A record may
   contain a list of itself. Constant tables are lists of string literals.
 - Parameters pass by value unless marked `inout`. A method ending in
