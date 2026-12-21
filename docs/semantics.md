@@ -21,115 +21,46 @@ In a type expression, `()` is a synonym for `unit`. In a value expression,
 
 `never` can appear anywhere a type is allowed, including as a return type,
 in an alias or as a type argument. A function returning `never` cannot
-return normally. A nominal type can also have no values.
+return normally. For example, `type Impossible = never` gives the empty
+type another name.
 
-```shakva
-type Impossible = never
-type A := never
-type B := never
-```
-
-`Impossible` names `never`. The constructors of `A` and `B` each require a
-value of type `never`, so neither can produce a value. The two nominal
-types retain distinct identities.
-
-## Aliases and nominal types
+## Aliases and unions
 
 `type A = T` gives an existing type another name. An alias introduces no
-constructor or namespace. A union `A | B` accepts values of either member
-directly.
+new type identity, constructor or namespace. A union `A | B` accepts
+values of either member directly. A string literal in a type expression
+denotes the type containing exactly that string.
 
-`type A := T` declares a fresh nominal type with representation `T`.
-The representation determines the constructor, fields and patterns.
-Ordinary nominal declarations introduce no namespace.
-There is no implicit conversion in either direction. Operations on `T`
-do not automatically apply to `A`.
+The [lexer sketch](../shkc/lex.shk) groups token kinds using these rules.
 
 ```shakva
-type UserId := int
-type Id = UserId
-type Key = Id | '_'
-
-id := UserId(42)
-UserId(n) := id
-println(n)
+type Keyword = ...keywords
+type LitKind = 'IntLit' | 'FloatLit' | 'StrLit' | 'UnterminatedStrLit'
 ```
 
-This prints `42`. A `Key` accepts `id` and `'_'` but rejects a plain `42`.
-Adding `1` to `id` is a type error. The pattern extracts the integer, so
-`n + 1` is valid. An ordinary binding `other := id` preserves the type
-`UserId`.
+The spread in `...keywords` forms a union of string literal types from a
+constant list of spellings. A `LitKind` accepts the string `'IntLit'`
+directly. The lexer uses `'UnterminatedStrLit'` to distinguish a missing
+closing quote from a complete string literal.
 
-The [lexer sketch](../shkc/lex.shk) uses aliases to group nominal types.
+The [nominal types proposal](proposals/nominal-types.md) explores giving
+types with the same representation distinct identities.
 
-```shakva
-type IntLit := ()
-type FloatLit := ()
-type StrLit := { terminated: bool }
-type LitKind = IntLit | FloatLit | StrLit
-type Literal := LitKind
-```
-
-`IntLit` and `FloatLit` are distinct even though both have the empty tuple
-as their representation. `LitKind` accepts either directly. `Literal` wraps
-one `LitKind`, as in `Literal(IntLit)`. Likewise, `type A := X | Y` wraps a
-value of the existing union `X | Y`. It declares neither `X` nor `Y`.
-In `type Keyword = ...keywords`, the spread forms a union of string
-literal types from a constant list of spellings.
-
-Syntax for nominal enumerations is deferred. The working proposal allows
-an unambiguous constructor name on its own and requires qualification
-such as `Color.Red` when names conflict. Union aliases remain transparent.
-
-### Constructors and fields
+## Tuples and records
 
 Parentheses group a single type, value or pattern. A trailing comma
 distinguishes a one-element tuple `(x,)` from a grouped value `(x)`.
-
-| Declaration | Construction | Binding pattern | Fields |
-| --- | --- | --- | --- |
-| `type End := ()` | `End` | `End` | None |
-| `type Id := int` | `Id(42)` | `Id(n)` | None |
-| `type Box := (int,)` | `Box(42)` | `Box(n)` | `.0` |
-| `type Pair := (int, str)` | `Pair(1, 'a')` | `Pair(i, s)` | `.0`, `.1` |
-| `type Point := { x: int, y: int }` | `Point { x: 1, y: 2 }` | `Point { x, y }` | `.x`, `.y` |
-
-A constructor with data is a first-class function. For example,
-`ids := numbers.map(UserId)` applies the constructor to each number.
-A declaration with representation `()` provides a constant value.
-Write `End` in expressions and patterns. Calling `End()` is an error.
-
-A tuple constructor takes one argument per component. Spread a tuple
-explicitly to supply those arguments in order.
+Tuple fields use zero-based indices. Record fields use names. Given
+bindings `x` and `y`, `{ y, x }` means `{ y: y, x: x }`.
 
 ```shakva
-type Pair := (int, str)
-args := (1, 'a')
-pair := Pair(...args)
+pair := (1, 'a')
 pair.0 += 1
-Pair(i, s) := pair
+(i, s) := pair
 ```
 
-Here `i` is `2` and `s` is `'a'`. Passing `Pair(args)` supplies only one
-argument. Record fields are matched by name. Given bindings `x` and `y`,
-`Point { y, x }` means `Point { y: y, x: x }`. Positional initialization
-such as `Point { 1, 2 }` is invalid.
-
-To find the fields of a nominal type, expand aliases in its representation
-and stop at the first nominal type reached.
-
-```shakva
-type Coordinates = { x: int, y: int }
-type Point := Coordinates
-type Position := Point
-
-position := Position(Point { x: 1, y: 2 })
-Position(p) := position
-println(p.x)
-```
-
-This prints `1`. The alias `Coordinates` exposes the record fields to
-`Point`. The nominal boundary at `Point` makes `position.x` invalid.
+Here `i` is `2` and `s` is `'a'`. Spreading a tuple in a call, as in
+`f(...pair)`, supplies its components as separate arguments in order.
 
 ## Patterns and matching
 
@@ -138,22 +69,19 @@ A binding with `:=` must match every possible value of its right-hand side.
 Use `match` when a pattern can fail.
 
 Name resolution determines the meaning of a bare identifier in a pattern.
-A visible constant, including a constructor without data such as `IntLit`,
-tests for that value. Otherwise the identifier binds a fresh variable,
-even if this shadows an outer variable. Capitalization has no effect.
-To compare against an outer variable, bind a different name and use a
-guard. The wildcard `_` matches every value and binds nothing.
+A visible constant tests for that value. Otherwise the identifier binds
+a fresh variable, even if this shadows an outer variable. Capitalization
+has no effect. To compare against an outer variable, bind a different name
+and use a guard. The wildcard `_` matches every value and binds nothing.
 
-Destructuring a nominal value requires its constructor name. For a `Pair`,
-write `Pair(i, s) := pair`. The structural pattern `(i, s) := pair` is a
-type error. Similarly, a `Point` requires `Point { x, y }`. The pattern
-`{ x, y }` only matches a structural record. Field patterns can nest.
+Tuple patterns match by position and record patterns by field name.
+Patterns can nest. In the following example, `x` and `y` bind the two
+components of `position`, and `name` binds the value of the field with
+the same name.
 
 ```shakva
-type UserId := int
-type User := { id: UserId, name: str }
-user := User { id: UserId(42), name: 'Alice' }
-User { id: UserId(n), name } := user
+item := { position: (3, 4), name: 'A' }
+{ position: (x, y), name } := item
 ```
 
 ### Exhaustiveness and reachability
@@ -214,8 +142,9 @@ per Unicode scalar value.
 The [lexer sketch](../shkc/lex.shk) uses the following proposed operations:
 
 - `text.byteLen()` returns the length in UTF-8 bytes.
-- `text.scalarAt(pos)` returns `Some(s)` for the single scalar starting at
-  byte offset `pos`, or `None` at the end of the string.
+- `text.scalarAt(pos)` returns `str | unit`. The result is a string containing
+  the single scalar starting at byte offset `pos`, or `()` at the end of
+  the string.
 - `text.sliceBytes(start, end)` returns the substring in `[start, end)`.
 - `text.startsWithAt(spelling, pos)` tests for a prefix at byte offset `pos`.
 - `s.isAsciiDigit()` and `s.isAsciiLetter()` require exactly one ASCII

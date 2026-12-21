@@ -32,7 +32,7 @@
 shakva_file = [ file_item { ";" file_item } [ ";" ] ] .
 file_item   = type_decl | expr .
 
-type_decl = "type" IDENT ( "=" | ":=" ) type_expr .
+type_decl = "type" IDENT "=" type_expr .
 
 (* any, never and unit are built-in type names. In a type, () means unit. *)
 type_expr   = type_atom { "|" type_atom } .
@@ -66,7 +66,7 @@ or_expr      = and_expr { "or" and_expr } .
 and_expr     = not_expr { "and" not_expr } .
 not_expr     = "not" not_expr | compare_expr .
 compare_expr = add_expr { compare_op add_expr } .
-compare_op   = ">" | "<" | "==" | ">=" | "<=" .
+compare_op   = ">" | "<" | "==" | "!=" | ">=" | "<=" .
 add_expr     = mul_expr { ( "+" | "-" ) mul_expr } .
 mul_expr     = neg_expr { ( "*" | "/" | "//" | "%" ) neg_expr } .
 neg_expr     = "-" neg_expr | power_expr .
@@ -88,7 +88,6 @@ call_expr = callee call_suffix .
 callee    = paren_expr
           | tuple_expr
           | record_expr
-          | IDENT record_expr
           | lit_expr
           | ref_expr
           | lambda_expr
@@ -113,8 +112,6 @@ postfix     = paren_args | "." INT_LIT | "." IDENT [ [ "!" ] paren_args ] .
 paren_args = "(" [ arg { "," arg } [ "," ] ] ")" .
 arg        = expr | "inout" place | "..." expr .
 
-(* At the outermost depth before a required body or match arms, prefer the
- * block over a record constructor. Parenthesize the constructor to disambiguate. *)
 body = "{" [ exprs ] "}" .
 
 if_expr     = if_branch { elif_branch } [ else_branch ] .
@@ -135,11 +132,9 @@ match_arm  = pat [ guard ] "=>" arm_body .
 arm_body   = expr | body .
 
 (* A bare IDENT tests a visible constant or introduces a binding.
- * (p) groups a pattern. (p,) matches a one-element tuple.
- * C(p) and C { field: p } retain the nominal constructor name. *)
+ * (p) groups a pattern. (p,) matches a one-element tuple. *)
 pat        = "_" | IDENT | [ "-" ] INT_LIT | STR_LIT | "true" | "false"
-           | "(" pat ")" | tuple_pat | record_pat
-           | IDENT "(" pat { "," pat } [ "," ] ")" | IDENT record_pat .
+           | "(" pat ")" | tuple_pat | record_pat .
 tuple_pat  = "(" [ pat "," [ pat { "," pat } [ "," ] ] ] ")" .
 record_pat = "{" [ field_pat { "," field_pat } [ "," ] ] "}" .
 field_pat  = IDENT [ ":" pat ] .
