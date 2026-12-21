@@ -24,6 +24,13 @@ in an alias or as a type argument. A function returning `never` cannot
 return normally. For example, `type Impossible = never` gives the empty
 type another name.
 
+## Compile-time constants
+
+`const name := expr` declares a compile-time constant. The compiler must
+be able to evaluate the initializer at compile time. For example, the
+[lexer](../shkc/lex.shk) uses the constant list `keywords` both to form a
+type and to recognize words.
+
 ## Aliases and unions
 
 `type A = T` gives an existing type another name. An alias introduces no
@@ -45,6 +52,33 @@ closing quote from a complete string literal.
 
 The [nominal types proposal](proposals/nominal-types.md) explores giving
 types with the same representation distinct identities.
+
+### String literals and control flow
+
+For a local variable introduced by `kind := 'IntLit'` without a type
+annotation, the storage type is `str`. Any string can be assigned to it.
+At each read, the checker uses the possible values along the paths that
+reach that point.
+
+```shakva
+kind := 'IntLit'
+if fractional {
+    kind = 'FloatLit'
+}
+match kind {
+    'IntLit' => println(1)
+    'FloatLit' => println(2)
+}
+```
+
+The two paths reaching the match give `kind` the type `'IntLit' | 'FloatLit'`
+there. The match is exhaustive. An unconditional assignment of `'FloatLit'`
+before the match would leave only that possibility.
+
+Writing `'IntLti'` in the conditional assignment is legal. The match would
+then miss `'IntLti'`. Passing the value at that point to a parameter of
+type `TokenKind` would also fail, since the spelling is outside the union.
+Assigning an arbitrary `str` removes the earlier restriction to literals.
 
 ## Tuples and records
 
@@ -73,6 +107,23 @@ A visible constant tests for that value. Otherwise the identifier binds
 a fresh variable, even if this shadows an outer variable. Capitalization
 has no effect. To compare against an outer variable, bind a different name
 and use a guard. The wildcard `_` matches every value and binds nothing.
+
+```shakva
+const limit := 10
+fn show { value =>
+    match value {
+        limit => println(1)
+        _ => println(0)
+    }
+}
+show(7)
+```
+
+With the constant in scope, `limit` tests for `10` and this prints `0`.
+Remove the constant declaration and the same pattern binds the value
+`7` to a new local named `limit`. The match then prints `1` and the
+wildcard arm is unreachable. An outer variable named `limit` would also
+be shadowed by the pattern.
 
 Tuple patterns match by position and record patterns by field name.
 Patterns can nest. In the following example, `x` and `y` bind the two
@@ -112,12 +163,30 @@ specification will define which proofs are required. The plan is to share
 facts about possible values across flow-sensitive typing, match analysis
 and future contracts.
 
+In the lexer, `peek` returns `str | unit`. Once an unguarded `()` arm
+has handled the only `unit` value, the remaining arms can use their
+bindings as strings, including in guards such as `c.isNewLine()`.
+
 ## Integers
 
 An integer literal has type `int`. Its precision is arbitrary. For example,
 adding one to `9223372036854775807` gives `9223372036854775808`.
 The compiler and VM may use machine integers whenever they preserve the
 result. Explicit machine integer types are deferred.
+
+## Identifiers, whitespace and comments
+
+The first scalar of an identifier must have the [Unicode
+`XID_Start` property](https://www.unicode.org/reports/tr31/) or be `_`.
+Each further scalar must have `XID_Continue`. For example, `_имя` is an
+identifier. A lone `_` is the wildcard. Scan the entire word before
+checking the [reserved keywords](../shkc/lex.shk). Thus `pub` is reserved,
+while `public`, `ref` and `mut` are identifiers.
+
+Outside literals and comments, CR, LF and CRLF each produce one newline.
+Other scalars with the Unicode `White_Space` property separate tokens
+without ending a line. A comment starts with `#` and stops before the
+next CR or LF, or at EOF.
 
 ## Decimal points and field access
 
@@ -127,11 +196,38 @@ followed by an identifier start or another dot stays separate. Thus
 for a float. `123..f()` is invalid. After a field selector, the lexer
 reads a decimal integer index, so `pair.0.1` selects two fields.
 
+Like `+`, a selector dot may end a line. Whitespace, comments and line
+breaks after the dot preserve the selector. A dot at the start of the
+next line cannot continue the preceding expression.
+
+```shakva
+pair. # Select the first field, then its second field.
+    0.1
+```
+
 ## Strings
 
 A `str` is an immutable UTF-8 string. String literals use single quotes.
-Escape a single quote as `\'` and a backslash as `\\`. A double quote
-needs no escape, as in `'He said "hello".'`.
+A double quote needs no escape, as in `'He said "hello".'`.
+These are the only valid escape sequences. Any other escape is an error.
+
+| Escape | Value |
+| --- | --- |
+| `\'` | Single quote |
+| `\\` | Backslash |
+| `\n` | Line feed |
+| `\r` | Carriage return |
+| `\t` | Horizontal tab |
+| `\0` | NUL (U+0000) |
+
+The lexer preserves the original spelling, including the quotes. For
+example, `'\0'` occupies four bytes in the source and represents a single
+byte in the string. The lexer stops before a line ending even when a
+backslash precedes it. A missing closing quote produces `UnterminatedStrLit`.
+The [parser sketch](../shkc/parse.shk) checks escapes in complete literals
+when collecting tokens. In `'я\q'`, the error covers the backslash and
+`q` at byte offsets `[3, 5)` relative to the opening quote.
+
 `''`, `'a'` and `'hello'` all have type `str`. Separate `char` and `byte`
 types and their literals are deferred.
 
@@ -147,8 +243,10 @@ The [lexer sketch](../shkc/lex.shk) uses the following proposed operations:
   the string.
 - `text.sliceBytes(start, end)` returns the substring in `[start, end)`.
 - `text.startsWithAt(spelling, pos)` tests for a prefix at byte offset `pos`.
-- `s.isAsciiDigit()` and `s.isAsciiLetter()` require exactly one ASCII
-  digit or letter respectively. Both return `false` for `''` and `'123'`.
+- `s.isAsciiDigit()` recognizes one digit from `0` through `9`.
+- `s.isXidStart()`, `s.isXidContinue()` and `s.isWhiteSpace()` test the
+  corresponding Unicode properties. Like `isAsciiDigit`, these predicates
+  return `false` unless the string contains exactly one scalar.
 
 All offsets must lie on UTF-8 scalar boundaries within the string or at its end.
 
@@ -161,6 +259,20 @@ Bindings, simple assignments and compound assignments all evaluate to
 
 Scopes are lexical. An inner block may shadow an outer local binding.
 Assignment targets the nearest binding of that name.
+
+Initialization and assignment copy records, tuples and collections by
+value, including nested collections. Implementations may share storage
+as long as changes to one copy are invisible to the other.
+
+```shakva
+a := { items: [] }
+b := a
+b.items.push!(42)
+```
+
+Here `a.items` is still empty and `b.items` contains only `42`.
+
+The following example illustrates shadowing.
 
 ```shakva
 count := 0
@@ -175,6 +287,11 @@ This prints `10` and then `0` on separate lines. Replacing the inner
 declaration with `count = 10` would change the outer binding.
 
 ## Blocks and function results
+
+The sketches use `fn name { parameters => body }` for named functions.
+The reserved keyword `pub` can precede `fn`, as in
+`pub fn parseFile { input => ... }`. A binding such as `f := { => 42 }`
+introduces a variable initialized with a lambda.
 
 On normal completion a block yields its last expression. An empty block
 yields `()`. A trailing semicolon or newline leaves the result unchanged.
@@ -195,7 +312,7 @@ result type. Bare `return` means `return ()`. The transfer expressions
 `return`, `break`, `continue` and `throw` themselves have type `never`.
 A `loop` with no reachable exit also has type `never`.
 For example, the `continue` in the [parser sketch](../shkc/parse.shk)
-exits the `catch` arm without contributing a value to `stmt`.
+exits the `catch` arm without contributing a value to `item`.
 
 ### Discarding a function result
 
@@ -219,6 +336,9 @@ answer := calculate()
 ```
 
 Both callbacks yield `()` to `run`. The direct call still yields `42`.
+In `run({ => return 42 })`, the explicit return is checked against
+`unit` and fails. In `f := { => return 42 }` followed by `run(f)`, the
+return is checked when inferring `f`'s result type, before adaptation.
 This rule applies only to function results. Passing `42` to an ordinary
 parameter of type `unit` is a type error.
 
@@ -248,6 +368,34 @@ This prints `3`. Both `add(count, step)` and `add(inout count, inout step)`
 are compile-time errors because the argument modes disagree with the
 parameters. `add(inout 1, step)` fails because a literal cannot be assigned to.
 
+### Type checking an inout argument
+
+The compiler must prove both directions of the exchange. Every possible
+value on entry must be accepted by the parameter. Every value the function
+can write through that parameter must fit the caller's storage type. This
+includes intermediate writes because changes take effect immediately.
+If either proof fails, reject the call.
+
+For example, after `kind := 'IntLit'`, the variable can store any `str`.
+It can be passed to an `inout TokenKind` parameter because the current value
+is a valid token kind and every token kind is a string. Conversely, passing
+a variable restricted to `TokenKind` to an `inout str` parameter requires
+proof that all writes stay within `TokenKind`. The type `str` alone gives
+no such guarantee.
+
+After a call, the checker must account for possible writes. It cannot
+assume that `kind` is still `'IntLit'` if the function could have changed it.
+Which proofs the first checker will support remains open.
+
+The alias lasts only for the call. A closure may capture an `inout`
+parameter only if the compiler can prove the closure cannot outlive
+that call. Returning the closure below would let it write to the
+caller's variable after the call has ended.
+
+```shakva
+makeSetter := { inout x => { v => x = v } }  # Error
+```
+
 ### Method calls
 
 A method call passes the receiver as the first argument to a free function.
@@ -264,8 +412,8 @@ Explicit arguments follow the same rules as in a function call.
 
 In the [lexer sketch](../shkc/lex.shk), `lexer.scanToken!()` means
 `scanToken(inout lexer)`, while `lexer.peek()` means `peek(lexer)`.
-In the [parser sketch](../shkc/parse.shk), `ctx.errors.push!(e.parseError)`
-means `push(inout ctx.errors, e.parseError)`.
+In the [parser sketch](../shkc/parse.shk), `ctx.errors.push!(parseError)`
+means `push(inout ctx.errors, parseError)`.
 
 ### Overlapping arguments
 
@@ -285,7 +433,20 @@ Ordinary arguments are evaluated by value before the function body runs.
 For example, if `count` is `3`, `count.add!(count)` passes `3` as the amount
 and updates `count` to `6`.
 
+Evaluating an `inout` argument reserves its path for mutation until the
+call finishes. Later arguments may read it by value but cannot modify an
+overlapping path. This also applies to the receiver in a `!` call.
+
+```shakva
+f(inout x, g(inout x))  # Error even though g runs before the body of f
+x.f!(g(inout x))        # Same conflict
+f(inout x, g(x))        # Reading x by value is allowed
+```
+
 ### Overload resolution
+
+Two declarations that differ only in parameter passing modes are a
+compile-time error at the declaration, even if neither function is called.
 
 Overload resolution ignores the passing mode of every parameter, including
 the receiver, and any `inout` or `!` markers at the call site. Once a

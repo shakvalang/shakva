@@ -20,9 +20,11 @@
  * SNAKE_UPPER_CASE production names are used to identify lexical (terminal) tokens. 
  * Non-terminals are in snake_case. Double quotes delimit fixed spellings in this grammar.
  * In Shakva source, STR_LIT uses single quotes, as in 'hello'.
+ * See semantics.md for Unicode identifiers, whitespace, comments and escapes.
  * 
  * A newline may replace ";" between file items, expressions or match arms.
  * No newline may precede an infix, binding or assignment operator, or any call suffix.
+ * A newline may follow an infix operator or a field selector ".".
  * After a field selector ".", scan decimal digits as INT_LIT even in p.0.1.
  * Otherwise a decimal point may end a FLOAT_LIT (123.) unless immediately
  * followed by an identifier start or another dot. Thus 123.f() calls f on
@@ -30,9 +32,11 @@
  *)
 
 shakva_file = [ file_item { ";" file_item } [ ";" ] ] .
-file_item   = type_decl | expr .
+file_item   = const_decl | type_decl | fn_decl | expr .
 
-type_decl = "type" IDENT "=" type_expr .
+const_decl = "const" IDENT ":=" expr .
+type_decl  = "type" IDENT "=" type_expr .
+fn_decl    = [ "pub" ] "fn" IDENT lambda_expr .
 
 (* any, never and unit are built-in type names. In a type, () means unit. *)
 type_expr   = type_atom { "|" type_atom } .
@@ -65,7 +69,8 @@ bind = pat ":=" expr .
 or_expr      = and_expr { "or" and_expr } .
 and_expr     = not_expr { "and" not_expr } .
 not_expr     = "not" not_expr | compare_expr .
-compare_expr = add_expr { compare_op add_expr } .
+(* The sketches only need a single named type in an is test. *)
+compare_expr = add_expr ( "is" IDENT | { compare_op add_expr } ) .
 compare_op   = ">" | "<" | "==" | "!=" | ">=" | "<=" .
 add_expr     = mul_expr { ( "+" | "-" ) mul_expr } .
 mul_expr     = neg_expr { ( "*" | "/" | "//" | "%" ) neg_expr } .
@@ -74,6 +79,7 @@ power_expr   = call_expr [ "**" neg_expr ] .
 
 paren_expr = "(" expr ")" .
 tuple_expr = "(" [ expr "," [ expr { "," expr } [ "," ] ] ] ")" .
+list_expr = "[" [ expr { "," expr } [ "," ] ] "]" .
 record_expr = "{" [ field_init { "," field_init } [ "," ] ] "}" .
 field_init  = IDENT [ ":" expr ] .
 lit_expr   = INT_LIT
@@ -87,6 +93,7 @@ ref_expr   = IDENT .
 call_expr = callee call_suffix .
 callee    = paren_expr
           | tuple_expr
+          | list_expr
           | record_expr
           | lit_expr
           | ref_expr
@@ -107,7 +114,7 @@ callee    = paren_expr
  * Parse .name followed by paren_args as a method call. Use (x.name)() to call
  * a field value. The ! in .name!() marks an inout receiver. *)
 call_suffix = { lambda_expr } { postfix { lambda_expr } } .
-postfix     = paren_args | "." INT_LIT | "." IDENT [ [ "!" ] paren_args ] .
+postfix     = paren_args | "[" expr "]" | "." INT_LIT | "." IDENT [ [ "!" ] paren_args ] .
 
 paren_args = "(" [ arg { "," arg } [ "," ] ] ")" .
 arg        = expr | "inout" place | "..." expr .

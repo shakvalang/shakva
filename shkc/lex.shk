@@ -1,7 +1,7 @@
 # Lexer sketch. Fixed spellings are string literal types in TokenKind.
 # Keep the original text, including escapes and leading zeros.
 const keywords := [
-    'const', 'type', 'fn', 'inout', 'is', 'and', 'or', 'not', 'true', 'false',
+    'const', 'type', 'pub', 'fn', 'inout', 'is', 'and', 'or', 'not', 'true', 'false',
     'if', 'elif', 'else', 'match', 'for', 'in', 'while', 'do', 'loop',
     'break', 'continue', 'return', 'try', 'catch', 'finally', 'throw',
 ]
@@ -21,13 +21,16 @@ type LitKind = 'IntLit' | 'FloatLit' | 'StrLit' | 'UnterminatedStrLit'
 type SpecialToken = 'WS' | 'NewLine' | 'Comment' | 'Ident' | 'Unknown' | 'Eof'
 type TokenKind = SpecialToken | LitKind | Keyword | Punctuation | '_'
 
-# input is a source file. pos is a byte offset into its UTF-8 text.
+# input is a source file. pos is a file-relative UTF-8 byte offset.
+# input.span converts [start, end) to global byte positions, including
+# the empty range at EOF. Only file-relative offsets index input.text.
 pub fn newLexer { input => { input, pos: 0, afterDot: false } }
 
 pub fn nextToken { inout lexer =>
     start := lexer.pos
     kind := lexer.scanToken!()
-    if kind != 'WS' {
+    # A line break can follow a selector, including after a comment.
+    if kind != 'WS' and kind != 'Comment' and kind != 'NewLine' {
         lexer.afterDot = kind == '.'
     }
     span := lexer.input.span(start, lexer.pos)
@@ -35,6 +38,7 @@ pub fn nextToken { inout lexer =>
     { kind, text, span }
 }
 
+# Every result must belong to TokenKind. Explicit result syntax is open.
 fn scanToken { inout lexer =>
     match lexer.peek() {
         () => 'Eof'
@@ -62,7 +66,7 @@ fn scanToken { inout lexer =>
 
 fn scanWord { inout lexer =>
     start := lexer.pos
-    lexer.skipWhile!() { c => c.isIdentStart() or c.isAsciiDigit() }
+    lexer.skipWhile!(isXidContinue)
     word := lexer.input.text.sliceBytes(start, lexer.pos)
 
     if word == '_' {
@@ -100,7 +104,8 @@ fn scanNumber { inout lexer =>
     }
 }
 
-# Stop before a line ending, even after a backslash.
+# Stop before a line ending, even after a backslash. The parser checks
+# escapes once while collecting tokens, before any lookahead.
 fn scanString { inout lexer =>
     lexer.pos += 1  # Opening single quote.
     escaped := false
@@ -144,8 +149,8 @@ fn scanPunct { inout lexer, first =>
 }
 
 fn isNewLine { c => c == '\r' or c == '\n' }
-fn isSpace { c => c == ' ' or c == '\t' }
-fn isIdentStart { c => c == '_' or c.isAsciiLetter() }
+fn isSpace { c => c.isWhiteSpace() and not c.isNewLine() }
+fn isIdentStart { c => c == '_' or c.isXidStart() }
 
 # At a UTF-8 boundary, scalarAt yields one scalar as str or () at EOF.
 fn peek { lexer => lexer.input.text.scalarAt(lexer.pos) }
