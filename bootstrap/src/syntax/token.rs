@@ -18,6 +18,8 @@ pub enum TokenKind {
     AndKw,
     /// `catch`.
     CatchKw,
+    /// `const`.
+    ConstKw,
     /// `break`.
     BreakKw,
     /// `continue`.
@@ -34,28 +36,36 @@ pub enum TokenKind {
     FalseKw,
     /// `finally`.
     FinallyKw,
+    /// `fn`.
+    FnKw,
     /// `for`.
     ForKw,
     /// `if`.
     IfKw,
     /// `in`.
     InKw,
+    /// `inout`.
+    InoutKw,
+    /// `is`.
+    IsKw,
     /// `match`.
     MatchKw,
     /// `not`.
     NotKw,
     /// `or`.
     OrKw,
+    /// `pub`.
+    PubKw,
     /// `return`.
     ReturnKw,
-    /// `ref`.
-    RefKw,
     /// `throw`.
     ThrowKw,
     /// `true`.
     TrueKw,
     /// `try`.
     TryKw,
+    /// `type`.
+    TypeKw,
     /// `while`.
     WhileKw,
 
