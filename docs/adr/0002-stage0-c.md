@@ -2,7 +2,7 @@
 
 Date: 2026-11-25
 
-Status: accepted
+Status: [superseded by ADR-0007](0007-self-host-through-c.md)
 
 ## Context
 

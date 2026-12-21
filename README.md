@@ -1,5 +1,9 @@
 # Shakva
 
+The [bootstrap plan](docs/bootstrap.md) tracks progress toward a Shakva
+compiler that can rebuild itself through C. Today, the Rust compiler
+(stage0) can build the lexer and parser written in Shakva.
+
 ## Parse Shakva with Shakva
 
 Build the [lexer](shkc/lex.shk), [parser](shkc/parse.shk) and

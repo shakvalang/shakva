@@ -3,11 +3,12 @@
 | Number | Decision | Status |
 | --- | --- | --- |
 | 0001 | [Write stage0 in Rust](0001-stage0-rust.md) | accepted |
-| 0002 | [Compile Shakva to C in stage0](0002-stage0-c.md) | accepted |
+| 0002 | [Compile Shakva to C in stage0](0002-stage0-c.md) | [superseded by ADR-0007](0007-self-host-through-c.md) |
 | 0003 | [Share source files across concurrent readers](0003-shared-source-files.md) | accepted |
 | 0004 | [Use global byte positions in tokens and syntax trees](0004-global-spans.md) | accepted |
 | 0005 | [Test the compiler CLI with Shakva programs and expected output](0005-cli-tests.md) | accepted |
 | 0006 | [Lower checked stage0 expressions to C temporaries](0006-stage0-lowering.md) | accepted |
+| 0007 | [Self-host the Shakva compiler through C](0007-self-host-through-c.md) | accepted |
 
 ## Adding a decision
 
