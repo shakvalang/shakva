@@ -1,0 +1,37 @@
+tests/parser/tuple_binding.stdout
+  s_bb1c8b9448e213::t_090df5ba58c2e4 1-8
+tests/parser/trailing_lambda.stdout
+  s_bb1c8b9448e213::t_090df5ba58c2e4 1-17
+tests/cli/run/inout_fields.stdout
+  s_bb1c8b9448e213::t_93753cabf20133 1-2
+tests/cli/run/inout_fields.shk
+  s_bb1c8b9448e213::t_93753cabf20133 1-11
+tests/cli/reject/inout_receiver.shk
+  s_bb1c8b9448e213::t_93753cabf20133 1-5
+tests/parser/call_target.shk
+  s_bb1c8b9448e213::t_93753cabf20133 1-2
+tests/parser/call_target.stdout
+  s_bb1c8b9448e213::t_090df5ba58c2e4 1-9
+tests/parser/tuple_binding.shk
+  s_bb1c8b9448e213::t_93753cabf20133 1
+tests/parser/trailing_lambda.shk
+  s_bb1c8b9448e213::t_93753cabf20133 1-2
+tests/cli/reject/inout_receiver.stderr
+  s_bb1c8b9448e213::t_090df5ba58c2e4 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a910dd4cda7da498195abf43e7ad5033c492f55f",
+  "prompts": {},
+  "sessions": {
+    "s_bb1c8b9448e213": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29906-cb21-7a01-9a60-f87b4d893186",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
