@@ -128,18 +128,21 @@ arg        = expr | "inout" place | "..." expr .
 
 body = "{" [ exprs ] "}" .
 
+(* At the outermost depth of a header_expr, "{" cannot start a record
+ * literal or a lambda, including a trailing lambda. Parentheses lift
+ * this restriction. *)
+header_expr = expr .
+
 if_expr     = if_branch { elif_branch } [ else_branch ] .
-if_branch   = "if" expr body .
-elif_branch = "elif" expr body .
+if_branch   = "if" header_expr body .
+elif_branch = "elif" header_expr body .
 else_branch = "else" body .
 
 lambda_expr   = "{" [ lambda_params ] "=>" [ exprs ] "}" .
 lambda_params = lambda_param { "," lambda_param } [ "," ] .
 lambda_param  = pat | "inout" IDENT .
 
-match_expr = "match" scrutinee "{" match_arms "}" .
-(* At the scrutinee's outermost depth, call_suffix = { postfix }. *)
-scrutinee  = expr .
+match_expr = "match" header_expr "{" match_arms "}" .
 match_arms = match_arm { ";" match_arm } [ ";" ] .
 match_arm  = pat [ guard ] "=>" arm_body .
 (* After an arm's =>, a leading "{" opens the arm body. *)
@@ -154,14 +157,19 @@ record_pat = "{" [ field_pat { "," field_pat } [ "," ] ] "}" .
 field_pat  = IDENT [ ":" pat ] .
 guard = "if" expr .
 
-for_expr      = "for" pat "in" expr [ guard ] body .
-while_expr    = "while" expr body .
-(* In source order, choose the longest break/return/throw operand or do-while condition that lets the whole file parse. *)
+for_expr      = "for" pat "in" header_expr [ "if" header_expr ] body .
+while_expr    = "while" header_expr body .
+
+(* The do-while condition and the operands of break, return and throw
+ * parse at the lowest precedence and inherit enclosing header restrictions. *)
 do_while_expr = "do" body "while" expr .
 loop_expr     = "loop" body .
 
 continue_expr = "continue" .
-(* A break, return, or throw operand must start on the keyword's line. *)
+(* A break, return or throw operand must start on the keyword's line.
+ * For break and return it is required exactly when the next token on that
+ * line can start an expression in context. A bare break or return cannot
+ * take a call suffix or serve as the left operand of an infix operator. *)
 break_expr    = "break" [ expr ] .
 return_expr   = "return" [ expr ] .
 throw_expr    = "throw" expr .
