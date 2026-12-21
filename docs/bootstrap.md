@@ -21,9 +21,10 @@ test can check its behavior.
    for an [unknown name](../tests/checker/unknown_name.stderr), a
    [binding outside its scope](../tests/checker/out_of_scope.stderr) and
    [invalid addition](../tests/checker/string_add.stderr).
-4. **Next — emit C from Shakva.** Build the generator with stage0. Compile the
-   checked Fibonacci program to C, build it with `cc` and check the same
-   output as in step 1. Extend the checker, generator and runtime together
+4. **In progress — emit C from Shakva.** Stage0 builds the
+   [generator](../shkc/emit.shk). The CLI suite translates the checked
+   Fibonacci program to C, builds it with `cc` and checks the same output
+   as in step 1. Next, extend the checker, generator and runtime together
    until they cover the compiler sources. Check the lexer and parser
    against their existing fixtures along the way.
 5. **Rebuild the compiler.** Follow the sequence below with the same
@@ -137,3 +138,17 @@ loops are supported as statements. Other parsed constructs produce
 diagnostics. The checker limits recursive expression visits to 192 levels.
 It preserves integer spellings and leaves representation limits to the
 backend. See the [checker tests](../tests/README.md#checker-examples-for-bootstrap).
+
+## Generating C in Shakva
+
+Pass the tree from a successful `checkFile` to [`emitC`](../shkc/emit.shk).
+It handles the subset above. It checks every integer literal against the
+signed 64-bit limit before writing C, including literals in loops that
+might never run. The generated runtime checks both `+` and `+=` before
+adding. Strings carry a byte count so output preserves embedded NULs.
+
+The generator names each local after its declaration's global byte
+offset. It evaluates operands into C temporaries from left to right
+and puts the full condition inside the loop. See the
+[build commands](../README.md#generate-c-with-shakva) and
+[execution tests](../tests/README.md#c-generation).

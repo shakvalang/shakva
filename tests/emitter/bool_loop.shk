@@ -1,0 +1,5 @@
+again := true
+while again {
+    println(42)
+    again = false
+}

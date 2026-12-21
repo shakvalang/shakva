@@ -1,8 +1,27 @@
 # Shakva
 
 The [bootstrap plan](docs/bootstrap.md) tracks progress toward a Shakva
-compiler that can rebuild itself through C. Today, the Rust compiler
-(stage0) can build the lexer, parser and first type checker written in Shakva.
+compiler that can rebuild itself through C. The Rust compiler (stage0)
+can build a Shakva compiler that translates the Fibonacci example to C11.
+
+## Generate C with Shakva
+
+Build the [generator](shkc/emit.shk) from the repository root, then use
+it to translate one file from stdin. This requires Rust, Cargo and a C11
+compiler available as `cc`.
+
+```sh
+cargo run --quiet -- shkc/lex.shk shkc/parse.shk shkc/check.shk shkc/driver.shk \
+    shkc/emit.shk shkc/emit_main.shk -o target/emit
+target/emit < examples/fibonacci.shk > target/fibonacci.c
+cc -std=c11 target/fibonacci.c -o target/fibonacci
+target/fibonacci
+```
+
+The program prints `55` followed by a newline. The generated C includes
+its runtime. On a compilation error, `target/emit` writes diagnostics to
+stderr, leaves stdout empty and exits with code 1. It supports the
+[Fibonacci subset](docs/bootstrap.md#generating-c-in-shakva).
 
 ## Parse Shakva with Shakva
 
@@ -30,7 +49,8 @@ Build the [checker](shkc/check.shk) and inspect the types and bindings
 of the example without running it.
 
 ```sh
-cargo run --quiet -- shkc/lex.shk shkc/parse.shk shkc/check.shk shkc/check_main.shk -o target/check
+cargo run --quiet -- shkc/lex.shk shkc/parse.shk shkc/check.shk shkc/driver.shk \
+    shkc/check_main.shk -o target/check
 target/check < examples/fibonacci.shk
 ```
 
