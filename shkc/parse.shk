@@ -6,16 +6,16 @@ pub parseFile := { input =>
     loop {
         token := nextToken(inout lexer)
         match token.kind {
-            WS => continue
-            Comment => continue
+            'WS' => continue
+            'Comment' => continue
             _ => {}
         }
         match lexicalError(token.kind) {
-            Some(message) => errors.push!({ message, span: token.span })
-            None => {}
+            () => {}
+            message => errors.push!({ message, span: token.span })
         }
         tokens.push!(token)
-        if token.kind == Eof {
+        if token.kind == 'Eof' {
             break
         }
     }
@@ -27,9 +27,9 @@ pub parseFile := { input =>
 
 lexicalError := { kind =>
     match kind {
-        Unknown => Some('unknown character')
-        Literal(StrLit { terminated: false }) => Some('unterminated string literal')
-        _ => None
+        'Unknown' => 'unknown character'
+        'UnterminatedStrLit' => 'unterminated string literal'
+        _ => ()
     }
 }
 
@@ -41,14 +41,14 @@ parseFileImpl := { inout ctx =>
             eat(inout ctx)
             continue
         }
-        if not (lexicalError(firstToken(ctx).kind) == None) {
+        if lexicalError(firstToken(ctx).kind) is str {
             recover(inout ctx)
             continue
         }
         stmt := try {
             parseStmt(inout ctx)
         } catch e {
-            if lexicalError(firstToken(ctx).kind) == None {
+            if lexicalError(firstToken(ctx).kind) is unit {
                 ctx.errors.push!(e.parseError)
             }
             recover(inout ctx)
@@ -68,13 +68,13 @@ recover := { inout ctx =>
 
 parseStmt := { inout ctx =>
     match tryAssignPrefix(inout ctx) {
-        Some((lhs, op)) => return { lhs, op, rhs: parseExpr(inout ctx) }
-        None => {}
+        { lhs, op } => return { lhs, op, rhs: parseExpr(inout ctx) }
+        () => {}
     }
 
     match tryBindPattern(inout ctx) {
-        Some(lhs) => ({ lhs, rhs: parseExpr(inout ctx) })
-        None => parseExpr(inout ctx)
+        { lhs } => ({ lhs, rhs: parseExpr(inout ctx) })
+        () => parseExpr(inout ctx)
     }
 }
 
@@ -87,34 +87,34 @@ tryAssignPrefix := { inout ctx =>
         while firstToken(probe).kind == '.' {
             eat(inout probe)
             match firstToken(probe).kind {
-                Ident => fields.push!(eat(inout probe))
-                Literal(IntLit) => fields.push!(eat(inout probe))
-                _ => return None
+                'Ident' => fields.push!(eat(inout probe))
+                'IntLit' => fields.push!(eat(inout probe))
+                _ => return ()
             }
         }
         op := parseAssignOp(inout probe)
         ctx = probe
-        Some(({ name, fields }, op))
+        { lhs: { name, fields }, op }
     } catch e {
-        None
+        ()
     }
 }
 
-# Point(x, y) can start either a call or a binding. Only commit the
+# (x, y) can start either a tuple expression or a binding. Only commit the
 # pattern and its diagnostics when the next token is :=.
 tryBindPattern := { inout ctx =>
     probe := ctx
     pattern := try {
         parsePat(inout probe)
     } catch e {
-        return None
+        return ()
     }
     if firstToken(probe).kind == ':=' {
         eat(inout probe)
         ctx = probe
-        return Some(pattern)
+        return { lhs: pattern }
     }
-    None
+    ()
 }
 
 parseExpr := { inout ctx => parseExprMinBp(inout ctx, 0) }
@@ -125,19 +125,19 @@ parseExprMinBp := { inout ctx, minBp =>
 
 firstToken := { ctx => ctx.tokens[ctx.pos] }
 
-atEof := { ctx => firstToken(ctx).kind == Eof }
+atEof := { ctx => firstToken(ctx).kind == 'Eof' }
 
 seeingSemi := { ctx =>
     match firstToken(ctx).kind {
         ';' => true
-        NewLine => true
+        'NewLine' => true
         _ => false
     }
 }
 
 eat := { inout ctx =>
     token := firstToken(ctx)
-    if not (token.kind == Eof) {
+    if token.kind != 'Eof' {
         ctx.pos += 1
     }
     token
