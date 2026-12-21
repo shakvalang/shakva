@@ -1,208 +1,638 @@
-pub fn parseFile(input) {
-    # Scan once so lookahead never repeats a lexical diagnostic.
-    lexer := newLexer(input)
-    tokens := []
-    errors := []
-    loop {
-        start := lexer.pos
-        token := nextToken(inout lexer)
-        match token {
-            { kind: 'WS', text: _, span: _ } => continue
-            { kind: 'Comment', text: _, span: _ } => continue
-            { kind: 'StrLit', text, span: _, terminated: true } => {
-                checkEscapes(input, start, text, inout errors)
+# Leaves preserve source spelling. Interior nodes store the operator or
+# declared name where relevant. Children are always in source order.
+type Node = { kind: str, text: str, span: Span, children: [Node] }
+type ParseError = { message: str, span: Span }
+type Parsed = { tree: Node, errors: [ParseError] }
+type Parser = {
+    tokens: [Token], pos: int, errors: [ParseError], failed: bool, depth: int,
+}
+
+fn node(kind: str, token: Token) -> Node {
+    { kind, text: token.text, span: token.span, children: [] }
+}
+
+fn group(kind: str, token: Token) -> Node {
+    result := node(kind, token)
+    result.text = ''
+    result
+}
+
+fn add(inout parent: Node, child: Node) -> unit {
+    parent.children.push!(child)
+    parent.span.end = child.span.end
+}
+
+fn current(p: Parser) -> Token { p.tokens[p.pos] }
+fn kind(p: Parser) -> str { p.current().kind }
+
+fn eat(inout p: Parser) -> Token {
+    token := p.current()
+    if token.kind != 'Eof' { p.pos += 1 }
+    token
+}
+
+fn take(inout p: Parser, kind: str) -> bool {
+    if p.kind() != kind { return false }
+    p.eat!()
+    true
+}
+
+fn lines(inout p: Parser) -> unit {
+    while p.take!('NewLine') {}
+}
+
+fn problem(inout p: Parser, message: str, span: Span) -> unit {
+    p.errors.push!({ message, span })
+}
+
+fn fail(inout p: Parser, message: str) -> unit {
+    # Lexical errors at this token were already recorded during collection.
+    if not p.failed and p.kind() != 'Unknown' and p.current().terminated {
+        p.problem!(message, p.current().span)
+    }
+    p.failed = true
+}
+
+fn require(inout p: Parser, kind: str) -> Token {
+    if p.kind() == kind { return p.eat!() }
+    if kind == 'Ident' { p.fail!('expected an identifier') }
+    elif kind == ')' { p.fail!('expected `)`') }
+    elif kind == ']' { p.fail!('expected `]`') }
+    elif kind == '}' { p.fail!('expected `}`') }
+    elif kind == '{' { p.fail!('expected `{`') }
+    else { p.fail!('unexpected token') }
+    p.current()
+}
+
+fn separator(inout p: Parser, end: str) -> unit {
+    if p.failed { return }
+    if p.kind() != end and p.kind() != 'NewLine' and not p.take!(';') {
+        p.fail!('expected a newline or `;`')
+    }
+    p.lines!()
+}
+
+fn checkEscapes(inout p: Parser, token: Token) -> unit {
+    input := newLexer(token.text, token.span.start)
+    while input.pos < input.input.byteLen() {
+        c := input.peek()
+        input.pos += c.byteLen()
+        if c == '\\' {
+            start := input.base + input.pos - 1
+            escape := input.peek()
+            input.pos += escape.byteLen()
+            if escape != '\\' and escape != '\'' and escape != 't' and escape != 'r' and escape != 'n' and escape != '0' {
+                p.problem!('unknown escape sequence', { start, end: input.base + input.pos })
             }
-            _ => {}
         }
-        match lexicalError(token) {
-            () => {}
-            message => errors.push!({ message, span: token.span })
+    }
+}
+
+fn tokenize(input: str, base: int) -> Parser {
+    lexer := newLexer(input, base)
+    p := emptyParser()
+    loop {
+        token := lexer.nextToken!()
+        if token.kind == 'Comment' or token.kind == 'WS' { continue }
+        if token.kind == 'Unknown' {
+            p.problem!('unknown character', token.span)
+        } elif not token.terminated {
+            p.problem!('unterminated string literal', token.span)
+        } elif token.kind == 'StrLit' {
+            p.checkEscapes!(token)
         }
-        tokens.push!(token)
-        if token.kind == 'Eof' {
+        p.tokens.push!(token)
+        if token.kind == 'Eof' { break }
+    }
+    p
+}
+
+fn emptyParser() -> Parser {
+    { tokens: [], pos: 0, errors: [], failed: false, depth: 0 }
+}
+
+pub fn parseFile(input: str, base: int) -> Parsed {
+    p := tokenize(input, base)
+    file := group('File', p.current())
+    file.span.start = base
+    p.lines!()
+    while p.kind() != 'Eof' {
+        item := p.fileItem!()
+        if not p.failed { p.separator!('Eof') }
+        if p.failed {
+            while p.kind() != 'Eof' and p.kind() != 'NewLine' and p.kind() != ';' {
+                p.eat!()
+            }
+            p.take!(';')
+            p.lines!()
+            p.failed = false
+        } else {
+            file.add!(item)
+        }
+    }
+    file.span.end = base + input.byteLen()
+    { tree: file, errors: p.errors }
+}
+
+fn fileItem(inout p: Parser) -> Node {
+    token := p.current()
+    if p.take!('type') {
+        decl := node('Type', p.require!('Ident'))
+        decl.span.start = token.span.start
+        p.require!('=')
+        decl.add!(p.parseType!())
+        return decl
+    }
+    if p.take!('const') {
+        decl := node('Const', p.require!('Ident'))
+        decl.span.start = token.span.start
+        p.require!(':=')
+        decl.add!(p.expr!())
+        return decl
+    }
+    public := p.take!('pub')
+    if public or p.kind() == 'fn' {
+        p.require!('fn')
+        decl := node('Fn', p.require!('Ident'))
+        if public { decl.kind = 'PubFn' }
+        decl.span.start = token.span.start
+        decl.add!(p.delimited!('Params', '(', ')'))
+        if p.take!('->') { decl.add!(p.parseType!()) }
+        decl.add!(p.body!())
+        return decl
+    }
+    p.expr!()
+}
+
+fn enter(inout p: Parser) -> bool {
+    if p.failed { return false }
+    if p.depth == 96 {
+        p.fail!('nesting limit exceeded')
+        return false
+    }
+    p.depth += 1
+    true
+}
+
+fn parseType(inout p: Parser) -> Node {
+    if not p.enter!() { return group('Error', p.current()) }
+    result := p.typeAtom!()
+    if (result.kind == 'TupleType' or result.kind == 'ParenType') and p.take!('->') {
+        result.kind = 'FunctionType'
+        result.add!(p.parseType!())
+    } elif p.kind() == '|' {
+        union := group('Union', p.current())
+        union.span.start = result.span.start
+        union.add!(result)
+        while p.take!('|') { union.add!(p.typeAtom!()) }
+        result = union
+    }
+    p.depth = p.depth - 1
+    result
+}
+
+fn typeAtom(inout p: Parser) -> Node {
+    token := p.current()
+    if p.kind() == '(' {
+        result := p.delimited!('TupleType', '(', ')')
+        if p.kind() != '->' {
+            i := 0
+            while i < result.children.len() {
+                if result.children[i].kind == 'InoutType' { p.fail!('expected a function type') }
+                i += 1
+            }
+        }
+        return result
+    }
+    if p.kind() == '{' { return p.delimited!('RecordType', '{', '}') }
+    if p.take!('[') {
+        result := group('ListType', token)
+        result.add!(p.parseType!())
+        result.span.end = p.require!(']').span.end
+        return result
+    }
+    if p.take!('...') {
+        result := node('SpreadType', p.require!('Ident'))
+        result.span.start = token.span.start
+        return result
+    }
+    if p.kind() == 'StrLit' { return node('LiteralType', p.eat!()) }
+    node('TypeName', p.require!('Ident'))
+}
+
+fn delimited(inout p: Parser, role: str, open: str, close: str) -> Node {
+    result := group(role, p.require!(open))
+    p.lines!()
+    comma := false
+    while not p.failed and p.kind() != close {
+        result.add!(p.component!(role))
+        p.lines!()
+        if not p.take!(',') { break }
+        comma = true
+        p.lines!()
+    }
+    result.span.end = p.require!(close).span.end
+    if not comma and result.children.len() == 1 {
+        if role == 'Tuple' { result.kind = 'Paren' }
+        if role == 'TupleType' { result.kind = 'ParenType' }
+    }
+    result
+}
+
+fn component(inout p: Parser, role: str) -> Node {
+    token := p.current()
+    if role == 'TupleType' {
+        if p.take!('inout') {
+            parameter := group('InoutType', token)
+            parameter.add!(p.parseType!())
+            return parameter
+        }
+        return p.parseType!()
+    }
+    if role == 'RecordType' or role == 'Record' {
+        field := node('Field', p.require!('Ident'))
+        if role == 'RecordType' {
+            p.require!(':')
+            field.add!(p.parseType!())
+        } elif p.take!(':') {
+            field.add!(p.expr!())
+        }
+        return field
+    }
+    if role == 'Params' {
+        param := group('Param', token)
+        if p.take!('inout') {
+            param.kind = 'InoutParam'
+            param.add!(node('Pattern', p.require!('Ident')))
+        } else {
+            param.add!(p.pattern!())
+        }
+        if p.take!(':') { param.add!(p.parseType!()) }
+        return param
+    }
+    if role == 'Args' and (p.take!('inout') or p.take!('...')) {
+        arg := node('Argument', token)
+        value := p.expr!()
+        if token.kind == 'inout' and not p.failed and not place(value) {
+            p.problem!('expected a variable or field after inout', value.span)
+            p.failed = true
+        }
+        arg.add!(value)
+        return arg
+    }
+    p.expr!()
+}
+
+fn body(inout p: Parser) -> Node {
+    result := group('Body', p.require!('{'))
+    p.lines!()
+    while p.kind() != '}' and not p.failed {
+        result.add!(p.expr!())
+        p.separator!('}')
+    }
+    result.span.end = p.require!('}').span.end
+    result
+}
+
+fn pattern(inout p: Parser) -> Node {
+    if not p.enter!() { return group('Error', p.current()) }
+    result := p.patternAtom!()
+    p.depth = p.depth - 1
+    result
+}
+
+fn patternAtom(inout p: Parser) -> Node {
+    token := p.current()
+    if p.kind() == '(' or p.kind() == '{' {
+        record := p.take!('{')
+        close := '}'
+        result := group('RecordPattern', token)
+        if not record {
+            p.eat!()
+            close = ')'
+            result.kind = 'TuplePattern'
+        }
+        p.lines!()
+        comma := false
+        while p.kind() != close and not p.failed {
+            if record {
+                field := node('FieldPattern', p.require!('Ident'))
+                if p.take!(':') { field.add!(p.pattern!()) }
+                result.add!(field)
+            } else {
+                result.add!(p.pattern!())
+            }
+            if not p.take!(',') { break }
+            comma = true
+            p.lines!()
+        }
+        if not record and not comma and result.children.len() == 1 {
+            result.kind = 'ParenPattern'
+        }
+        result.span.end = p.require!(close).span.end
+        return result
+    }
+    if p.take!('-') {
+        result := node('NegativePattern', p.require!('IntLit'))
+        result.span.start = token.span.start
+        return result
+    }
+    if token.kind != 'Ident' and token.kind != '_' and token.kind != 'IntLit' and token.kind != 'StrLit' and token.kind != 'true' and token.kind != 'false' {
+        p.fail!('expected a pattern')
+        return group('Error', token)
+    }
+    node('Pattern', p.eat!())
+}
+
+fn assignment(k: str) -> bool {
+    k == '=' or k == '+=' or k == '-=' or k == '*=' or k == '/=' or k == '%=' or k == '**=' or k == '//='
+}
+
+fn comparison(k: str) -> bool {
+    k == '<' or k == '>' or k == '<=' or k == '>=' or k == '==' or k == '!='
+}
+
+fn power(k: str) -> int {
+    if k == 'or' { return 1 }
+    if k == 'and' { return 3 }
+    if comparison(k) or k == 'is' { return 7 }
+    if k == '+' or k == '-' { return 9 }
+    if k == '*' or k == '/' or k == '//' or k == '%' { return 11 }
+    if k == '**' { return 16 }
+    0
+}
+
+fn expr(inout p: Parser) -> Node { p.expression!(1, false) }
+fn header(inout p: Parser) -> Node { p.expression!(1, true) }
+
+fn expression(inout p: Parser, minimum: int, header: bool) -> Node {
+    if not p.enter!() { return group('Error', p.current()) }
+    result := p.expressionImpl!(minimum, header)
+    p.depth = p.depth - 1
+    result
+}
+
+fn binary(kind: str, op: Token, left: Node, right: Node) -> Node {
+    { kind, text: op.text, span: { start: left.span.start, end: right.span.end }, children: [left, right] }
+}
+
+fn place(value: Node) -> bool {
+    if value.kind == 'Select' { return place(value.children[0]) }
+    value.kind == 'Ident'
+}
+
+fn expressionImpl(inout p: Parser, minimum: int, header: bool) -> Node {
+    # Speculation is local. A tuple or record is a pattern only before :=.
+    k := p.kind()
+    if minimum == 1 and (k == '(' or (k == '{' and not header) or k == 'Ident' or k == '_' or k == 'IntLit' or k == 'StrLit' or k == 'true' or k == 'false' or k == '-') {
+        probe := p
+        pat := probe.pattern!()
+        if not probe.failed and probe.kind() == ':=' {
+            p.pos = probe.pos
+            return binary('Bind', p.eat!(), pat, p.expression!(1, header))
+        }
+    }
+    if k == 'not' and 6 < minimum { p.fail!('unexpected not operand') }
+    left := p.start!(header)
+    if left.kind == 'Break' or left.kind == 'Return' or left.kind == 'Throw' { return left }
+    suffixes := 0
+    while not p.failed {
+        k := p.kind()
+        if left.kind == 'Is' and (k == '(' or k == '[' or k == '.' or (k == '{' and not header) or 6 < power(k)) {
+            p.fail!('unexpected operator after type test')
             break
         }
-    }
-
-    parseCtx := { tokens, pos: 0, errors }
-    items := parseFileImpl(inout parseCtx)
-    { items, errors: parseCtx.errors }
-}
-
-# Check complete literals once, keeping the spelling for the syntax tree.
-fn checkEscapes(input, pos, text, inout errors) {
-    escaped := false
-    for c in text {
-        end := pos + c.byteLen()
-        if escaped {
-            if not validEscape(c) {
-                span := input.span(pos - 1, end)  # Include the one-byte backslash.
-                errors.push!({ message: 'unknown escape sequence', span })
+        if k == '(' or k == '[' or k == '.' or (k == '{' and not header) {
+            left = p.postfix!(left)
+        } elif minimum == 1 and assignment(k) {
+            if not place(left) { p.fail!('expected an assignment target') }
+            return binary('Assign', p.eat!(), left, p.expression!(1, header))
+        } else {
+            bp := power(k)
+            if bp < minimum { break }
+            if bp == 7 and left.kind == 'Compare' {
+                p.fail!('unexpected type test after comparison')
+                break
             }
-            escaped = false
-        } elif c == '\\' {
-            escaped = true
-        }
-        pos = end
-    }
-}
-
-fn validEscape(c) {
-    c == '\'' or c == '\\' or c == 'n' or c == 'r' or c == 't' or c == '0'
-}
-
-fn lexicalError(token: Token) -> str | unit {
-    match token {
-        { kind: 'Unknown', text: _, span: _ } => 'unknown character'
-        { kind: 'StrLit', text: _, span: _, terminated: false } => {
-            'unterminated string literal'
-        }
-        _ => ()
-    }
-}
-
-fn parseFileImpl(inout ctx) {
-    items := []
-
-    while not atEof(ctx) {
-        if firstToken(ctx).kind == 'NewLine' {
-            eat(inout ctx)
-            continue
-        }
-        if lexicalError(firstToken(ctx)) is str {
-            recover(inout ctx)
-            continue
-        }
-        item := try {
-            parseFileItem(inout ctx)
-        } catch { parseError } {
-            if lexicalError(firstToken(ctx)) is unit {
-                ctx.errors.push!(parseError)
+            op := p.eat!()
+            p.lines!()
+            if k == 'is' {
+                left = binary('Is', op, left, node('TypeName', p.require!('Ident')))
+            } elif comparison(k) {
+                chain := group('Compare', op)
+                chain.span.start = left.span.start
+                chain.add!(left)
+                chain.add!(node('Operator', op))
+                chain.add!(p.expression!(8, header))
+                while comparison(p.kind()) {
+                    chain.add!(node('Operator', p.eat!()))
+                    p.lines!()
+                    chain.add!(p.expression!(8, header))
+                }
+                left = chain
+            } else {
+                right := bp + 1
+                if k == '**' { right = 15 }
+                left = binary('Infix', op, left, p.expression!(right, header))
             }
-            recover(inout ctx)
-            continue
         }
-        items.push!(item)
-        if not atEof(ctx) and not seeingSemi(ctx) {
-            token := firstToken(ctx)
-            if lexicalError(token) is unit {
-                ctx.errors.push!({ message: 'expected a newline or `;`', span: token.span })
-            }
-            recover(inout ctx)
-        } elif seeingSemi(ctx) {
-            eat(inout ctx)
+        suffixes += 1
+        if suffixes == 96 { p.fail!('expression too long') }
+    }
+    left
+}
+
+fn postfix(inout p: Parser, left: Node) -> Node {
+    result := group('Call', p.current())
+    result.span.start = left.span.start
+    result.add!(left)
+    if p.take!('.') {
+        p.lines!()
+        result.kind = 'Select'
+        if p.kind() == 'IntLit' {
+            field := p.eat!()
+            result.text = field.text
+            result.span.end = field.span.end
+            return result
         }
-    }
-
-    items
-}
-
-fn recover(inout ctx) {
-    while not atEof(ctx) and not seeingSemi(ctx) {
-        eat(inout ctx)
-    }
-    if seeingSemi(ctx) {
-        eat(inout ctx)
-    }
-}
-
-fn parseFileItem(inout ctx) {
-    match firstToken(ctx).kind {
-        'const' => parseConstDecl(inout ctx)
-        'type' => parseTypeDecl(inout ctx)
-        'pub' => parseFnDecl(inout ctx)
-        'fn' => parseFnDecl(inout ctx)
-        _ => parseExpr(inout ctx)
-    }
-}
-
-fn parseExpr(inout ctx) {
-    match tryAssignPrefix(inout ctx) {
-        { lhs, op } => return { lhs, op, rhs: parseExpr(inout ctx) }
-        () => {}
-    }
-
-    match tryBindPattern(inout ctx) {
-        { lhs } => ({ lhs, rhs: parseExpr(inout ctx) })
-        () => parseExprMinBp(inout ctx, 0)
-    }
-}
-
-type AssignOp = '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '**=' | '//='
-
-# Read a path such as point.x or pair.0.1 without moving the real cursor
-# until the operator confirms the assignment.
-fn tryAssignPrefix(inout ctx) {
-    if firstToken(ctx).kind != 'Ident' {
-        return ()
-    }
-    probe := { tokens: ctx.tokens, pos: ctx.pos }
-    name := eat(inout probe)
-    fields := []
-    while firstToken(probe).kind == '.' {
-        eat(inout probe)
-        skipNewLines(inout probe)
-        match firstToken(probe).kind {
-            'Ident' => fields.push!(eat(inout probe))
-            'IntLit' => fields.push!(eat(inout probe))
-            _ => return ()
+        field := p.require!('Ident')
+        result.text = field.text
+        result.span.end = field.span.end
+        if p.take!('!') {
+            result.kind = 'InoutMethod'
+        } elif p.kind() == '(' {
+            result.kind = 'Method'
+        } else {
+            return result
         }
-    }
-    if firstToken(probe).kind is AssignOp {
-        op := eat(inout probe)
-        ctx.pos = probe.pos
-        return { lhs: { name, fields }, op }
-    }
-    ()
-}
-
-# (x, y) can start either a tuple expression or a binding. tryParsePat
-# returns () on a mismatch. A successful parse returns a pattern node
-# even for the empty tuple. Keep speculative diagnostics local until :=.
-fn tryBindPattern(inout ctx) {
-    probe := { tokens: ctx.tokens, pos: ctx.pos, errors: [] }
-    match tryParsePat(inout probe) {
-        () => ()
-        pattern if firstToken(probe).kind == ':=' => {
-            eat(inout probe)
-            ctx.pos = probe.pos
-            for error in probe.errors {
-                ctx.errors.push!(error)
-            }
-            ({ lhs: pattern })
+    } elif p.take!('[') {
+        result.kind = 'Index'
+        result.add!(p.expr!())
+        result.span.end = p.require!(']').span.end
+        return result
+    } elif p.kind() == '{' {
+        if left.kind == 'Call' or left.kind == 'Method' or left.kind == 'InoutMethod' {
+            if left.children[left.children.len() - 1].kind == 'Args' { result = left }
         }
-        _ => ()
+        result.add!(p.lambda!())
+        return result
     }
+    result.add!(p.delimited!('Args', '(', ')'))
+    result
 }
 
-fn parseExprMinBp(inout ctx, minBp) {
-    lhs := parseExprStart(inout ctx)
-    # TODO: Extend lhs with operators whose binding power reaches minBp.
-    lhs
+fn startsExpression(k: str, header: bool) -> bool {
+    k == 'Ident' or k == 'IntLit' or k == 'FloatLit' or k == 'StrLit' or k == 'true' or k == 'false' or
+        k == '(' or k == '[' or (k == '{' and not header) or k == 'not' or k == '-' or k == '_' or
+        k == 'if' or k == 'match' or k == 'try' or k == 'while' or k == 'for' or k == 'loop' or
+        k == 'do' or k == 'continue' or k == 'break' or k == 'return' or k == 'throw'
 }
 
-fn firstToken(ctx) { ctx.tokens[ctx.pos] }
-
-fn atEof(ctx) { firstToken(ctx).kind == 'Eof' }
-
-fn skipNewLines(inout ctx) {
-    while firstToken(ctx).kind == 'NewLine' {
-        eat(inout ctx)
+fn start(inout p: Parser, header: bool) -> Node {
+    token := p.current()
+    k := token.kind
+    if k == 'Ident' or k == 'IntLit' or k == 'FloatLit' or k == 'StrLit' or k == 'true' or k == 'false' {
+        return node(k, p.eat!())
     }
+    if k == '(' { return p.delimited!('Tuple', '(', ')') }
+    if k == '[' { return p.delimited!('List', '[', ']') }
+    if k == '{' and not header {
+        if looksLikeLambda(p) { return p.lambda!() }
+        return p.delimited!('Record', '{', '}')
+    }
+    if k == 'not' or k == '-' {
+        result := node('Prefix', p.eat!())
+        bp := 6
+        if k == '-' { bp = 14 }
+        result.add!(p.expression!(bp, header))
+        return result
+    }
+    if k == 'if' { return p.conditional!() }
+    if k == 'match' { return p.matchExpr!() }
+    if k == 'try' { return p.tryExpr!() }
+    if k == 'while' or k == 'for' or k == 'loop' or k == 'do' {
+        result := node('Loop', p.eat!())
+        if k == 'for' {
+            result.add!(p.pattern!())
+            p.require!('in')
+        }
+        if k == 'while' or k == 'for' { result.add!(p.header!()) }
+        if k == 'for' and p.take!('if') { result.add!(p.header!()) }
+        result.add!(p.body!())
+        if k == 'do' {
+            p.require!('while')
+            result.add!(p.expression!(1, header))
+        }
+        return result
+    }
+    if p.take!('continue') { return group('Continue', token) }
+    if k == 'break' or k == 'return' or k == 'throw' {
+        result := group('Return', p.eat!())
+        if k == 'break' { result.kind = 'Break' }
+        if k == 'throw' { result.kind = 'Throw' }
+        next := p.kind()
+        if k == 'throw' or startsExpression(next, header) {
+            result.add!(p.expression!(1, header))
+        }
+        return result
+    }
+    p.fail!('expected an expression')
+    group('Error', token)
 }
 
-fn seeingSemi(ctx) {
-    match firstToken(ctx).kind {
-        ';' => true
-        'NewLine' => true
-        _ => false
-    }
+# Leave the newline in place when it separates two expressions.
+fn follows(inout p: Parser, kind: str) -> bool {
+    saved := p.pos
+    p.lines!()
+    if p.kind() == kind { return true }
+    p.pos = saved
+    false
 }
 
-fn eat(inout ctx) {
-    token := firstToken(ctx)
-    if token.kind != 'Eof' {
-        ctx.pos += 1
+fn conditional(inout p: Parser) -> Node {
+    result := group('If', p.current())
+    loop {
+        branch := group('Branch', p.eat!())
+        branch.add!(p.header!())
+        branch.add!(p.body!())
+        result.add!(branch)
+        if p.failed or not p.follows!('elif') { break }
     }
-    token
+    if p.follows!('else') {
+        p.eat!()
+        result.add!(p.body!())
+    }
+    result
+}
+
+fn matchExpr(inout p: Parser) -> Node {
+    result := group('Match', p.eat!())
+    result.add!(p.header!())
+    p.require!('{')
+    p.lines!()
+    if p.kind() == '}' { p.fail!('expected a match arm') }
+    while not p.failed and p.kind() != '}' {
+        arm := group('Arm', p.current())
+        arm.add!(p.pattern!())
+        if p.take!('if') { arm.add!(p.expr!()) }
+        p.require!('=>')
+        if p.kind() == '{' { arm.add!(p.body!()) }
+        else { arm.add!(p.expr!()) }
+        result.add!(arm)
+        p.separator!('}')
+    }
+    result.span.end = p.require!('}').span.end
+    result
+}
+
+fn tryExpr(inout p: Parser) -> Node {
+    result := group('Try', p.eat!())
+    result.add!(p.body!())
+    while p.follows!('catch') and not p.failed {
+        handler := group('Catch', p.eat!())
+        handler.add!(p.pattern!())
+        handler.add!(p.body!())
+        result.add!(handler)
+    }
+    if p.follows!('finally') {
+        p.eat!()
+        result.add!(p.body!())
+    } elif result.children.len() == 1 {
+        p.fail!('expected catch or finally')
+    }
+    result
+}
+
+fn looksLikeLambda(p: Parser) -> bool {
+    p.eat!()
+    while p.kind() != '=>' {
+        p.take!('inout')
+        p.pattern!()
+        if p.failed { return false }
+        if not p.take!(',') { break }
+    }
+    p.kind() == '=>'
+}
+
+fn lambda(inout p: Parser) -> Node {
+    result := group('Lambda', p.require!('{'))
+    while not p.failed and p.kind() != '=>' {
+        param := group('Param', p.current())
+        if p.take!('inout') {
+            param.kind = 'InoutParam'
+            param.add!(node('Pattern', p.require!('Ident')))
+        } else {
+            param.add!(p.pattern!())
+        }
+        result.add!(param)
+        if not p.take!(',') { break }
+    }
+    p.require!('=>')
+    p.lines!()
+    while not p.failed and p.kind() != '}' {
+        result.add!(p.expr!())
+        p.separator!('}')
+    }
+    result.span.end = p.require!('}').span.end
+    result
 }

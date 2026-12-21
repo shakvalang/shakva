@@ -1,0 +1,8 @@
+type Point = { x: int, y: int }
+type Coordinates = { y: int, x: int }
+fn point() -> Point { { x: 3, y: 5 } }
+fn move(inout p: Coordinates) -> unit { p.x += p.y }
+p := point()
+move(inout p)
+println(p.x)
+println(p.y)

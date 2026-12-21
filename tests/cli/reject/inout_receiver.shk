@@ -1,0 +1,5 @@
+type Point = { x: int }
+fn point() -> Point { { x: 0 } }
+fn set(inout p: Point, inout x: int) -> unit { p.x = x }
+p := point()
+p.set!(inout p.x)

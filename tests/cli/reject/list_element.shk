@@ -1,0 +1,1 @@
+fn numbers() -> [int] { [1, 'x'] }

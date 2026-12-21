@@ -1,0 +1,6 @@
+error: stage0 nesting limit exceeded
+  ┌─ method_depth.shk:2:2
+  │
+2 │ (1.id().id()).
+  │  ^
+

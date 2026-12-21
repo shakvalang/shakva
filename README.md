@@ -1,5 +1,25 @@
 # Shakva
 
+## Parse Shakva with Shakva
+
+Build the [lexer](shkc/lex.shk), [parser](shkc/parse.shk) and
+[tree printer](shkc/main.shk) together from the repository root.
+This requires Rust, Cargo and a C11 compiler available as `cc`.
+
+```sh
+cargo run --quiet -- shkc/lex.shk shkc/parse.shk shkc/main.shk -o target/parse
+target/parse < examples/fibonacci.shk
+target/parse < shkc/parse.shk
+```
+
+The executable reads UTF-8 from stdin. Each line of output gives a node
+kind, its half-open byte range and optional text. Indentation shows the
+parent-child relationship. Syntax errors go to stderr with exit code 1.
+
+To consume the tree in another Shakva pass, compile your entry file in
+place of `shkc/main.shk` and call `parseFile(input, 0)`. See the
+[bootstrap scope](docs/bootstrap.md#stage0-scope-for-the-parser).
+
 ## Run the stage0 example
 
 With Rust, Cargo and a C11 compiler available as `cc`, run this from the
@@ -33,11 +53,9 @@ The [decimal scanner](tests/cli/run/decimal_digits.shk) uses
 `c if c.isAsciiDigit()` to advance past ASCII digits. The predicate is
 true only for a string containing exactly one digit from `0` through `9`.
 
-Bindings hold integers, booleans, strings or `str | unit` results from
-`scalarAt`. They keep their type on reassignment. Guards and `while`
+Bindings keep their type on reassignment. Guards and `while`
 conditions take booleans. Stage0 supports a single integer `<` comparison.
-Assignments and calls to `print` and `println` are standalone statements.
-Both output functions take one integer argument.
+Both `print` and `println` take one integer or string argument.
 
 Use `_ := expr` to evaluate an expression and discard its value.
 The wildcard binds no name. Checked arithmetic still runs in the initializer.

@@ -1,0 +1,3 @@
+fn bump(inout n: int) -> unit { n += 1 }
+x := 0
+bump(x)

@@ -1,4 +1,4 @@
-# Lexer sketch. Fixed spellings are string literal types in TokenKind.
+# Keep spellings in the source so the lexer corpus can check the grammar.
 # Keep the original text, including escapes and leading zeros.
 const keywords := [
     'const', 'type', 'pub', 'fn', 'inout', 'is', 'and', 'or', 'not', 'true', 'false',
@@ -14,165 +14,125 @@ const punctuation := [
     '(', ')', '[', ']', '{', '}', ',', ':', ';', '.', '?', '!', '|',
 ]
 
-type Keyword = ...keywords
-type Punctuation = ...punctuation
-
-type NumberKind = 'IntLit' | 'FloatLit'
-type SpecialKind = 'WS' | 'NewLine' | 'Comment' | 'Ident' | 'Unknown' | 'Eof'
-type PlainKind = SpecialKind | NumberKind | Keyword | Punctuation | '_'
-type TokenKind = PlainKind | 'StrLit'
-
-# Global UTF-8 byte positions, including an empty range at EOF.
 type Span = { start: int, end: int }
-type PlainToken = { kind: PlainKind, text: str, span: Span }
-type StrLit = { kind: 'StrLit', text: str, span: Span, terminated: bool }
-type Token = PlainToken | StrLit
+type Token = { kind: str, text: str, span: Span, terminated: bool }
+type Lexer = { input: str, base: int, pos: int, afterDot: bool }
 
-# input is a source file. pos is a file-relative UTF-8 byte offset.
-# input.span converts [start, end) to global byte positions, including
-# the empty range at EOF. Only file-relative offsets index input.text.
-pub fn newLexer(input) { { input, pos: 0, afterDot: false } }
-
-pub fn nextToken(inout lexer) -> Token {
-    start := lexer.pos
-    kind := match lexer.peek() {
-        '\'' => {
-            terminated := lexer.scanString!()
-            lexer.afterDot = false
-            (text, span) := lexer.lexeme(start)
-            return { kind: 'StrLit', text, span, terminated }
-        }
-        () => 'Eof'
-        c if c.isNewLine() => {
-            lexer.pos += c.byteLen()
-            if c == '\r' {
-                lexer.eatSpelling!('\n')
-            }
-            'NewLine'
-        }
-        c if c.isSpace() => {
-            lexer.skipWhile!(isSpace)
-            'WS'
-        }
-        '#' => {
-            lexer.skipWhile!() { c => not c.isNewLine() }
-            'Comment'
-        }
-        c if c.isAsciiDigit() => lexer.scanNumber!()
-        c if c.isIdentStart() => lexer.scanWord!()
-        c => lexer.scanPunct!(c)
-    }
-    # A line break can follow a selector, including after a comment.
-    if kind != 'WS' and kind != 'Comment' and kind != 'NewLine' {
-        lexer.afterDot = kind == '.'
-    }
-    (text, span) := lexer.lexeme(start)
-    { kind, text, span }
+pub fn newLexer(input: str, base: int) -> Lexer {
+    { input, base, pos: 0, afterDot: false }
 }
 
-fn lexeme(lexer, start) -> (str, Span) {
-    text := lexer.input.text.sliceBytes(start, lexer.pos)
-    span := lexer.input.span(start, lexer.pos)
-    (text, span)
+# No scalar has the empty spelling.
+fn peek(lexer: Lexer) -> str {
+    match lexer.input.scalarAt(lexer.pos) {
+        () => return ''
+        c => return c
+    }
+    ''
 }
 
-fn scanWord(inout lexer) {
-    start := lexer.pos
-    lexer.skipWhile!(isXidContinue)
-    word := lexer.input.text.sliceBytes(start, lexer.pos)
+fn isNewLine(c: str) -> bool { c == '\r' or c == '\n' }
+fn isSpace(c: str) -> bool { c.isWhiteSpace() and not c.isNewLine() }
+fn isIdentStart(c: str) -> bool { c == '_' or c.isXidStart() }
 
-    if word == '_' {
-        '_'
-    } elif word is Keyword {
-        word
-    } else {
-        'Ident'
-    }
-}
-
-fn scanNumber(inout lexer) {
-    lexer.skipWhile!(isAsciiDigit)
-    # Each index in pair.0.1 is an integer, even before another dot.
-    if lexer.afterDot {
-        return 'IntLit'
-    }
-
-    end := lexer.pos
-    if not lexer.eatSpelling!('.') {
-        return 'IntLit'
-    }
-
-    # Keep the dot in 1.foo and both dots in 1..foo for the parser.
-    match lexer.peek() {
-        () => 'FloatLit'
-        c if c.isIdentStart() or c == '.' => {
-            lexer.pos = end
-            'IntLit'
-        }
-        _ => {
-            lexer.skipWhile!(isAsciiDigit)
-            'FloatLit'
-        }
-    }
-}
-
-# Stop before a line ending, even after a backslash. The parser checks
-# escapes once while collecting tokens, before any lookahead.
-fn scanString(inout lexer) -> bool {
-    lexer.pos += 1  # Opening single quote.
-    escaped := false
-    loop {
-        match lexer.peek() {
-            () => break
-            c if c.isNewLine() => break
-            c => {
-                lexer.pos += c.byteLen()
-                if escaped {
-                    escaped = false
-                } elif c == '\'' {
-                    return true
-                } elif c == '\\' {
-                    escaped = true
-                }
-            }
-        }
-    }
-
-    false
-}
-
-fn eatSpelling(inout lexer, spelling) {
-    if lexer.input.text.startsWithAt(spelling, lexer.pos) {
+fn eatSpelling(inout lexer: Lexer, spelling: str) -> bool {
+    if lexer.input.startsWithAt(spelling, lexer.pos) {
         lexer.pos += spelling.byteLen()
         return true
     }
     false
 }
 
-fn scanPunct(inout lexer, first) {
-    for spelling in punctuation {
-        if lexer.eatSpelling!(spelling) {
-            return spelling
-        }
+fn scanWord(inout lexer: Lexer) -> str {
+    start := lexer.pos
+    while lexer.peek().isXidContinue() {
+        lexer.pos += lexer.peek().byteLen()
     }
+    word := lexer.input.sliceBytes(start, lexer.pos)
+    if word == '_' { return word }
+    i := 0
+    while i < keywords.len() {
+        if word == keywords[i] { return word }
+        i += 1
+    }
+    'Ident'
+}
 
+fn digits(inout lexer: Lexer) -> unit {
+    while lexer.peek().isAsciiDigit() { lexer.pos += 1 }
+}
+
+fn scanNumber(inout lexer: Lexer) -> str {
+    lexer.digits!()
+    # Each selector in pair.0.1 is an integer.
+    if lexer.afterDot { return 'IntLit' }
+    end := lexer.pos
+    if not lexer.eatSpelling!('.') { return 'IntLit' }
+    c := lexer.peek()
+    if c.isIdentStart() or c == '.' {
+        lexer.pos = end
+        return 'IntLit'
+    }
+    lexer.digits!()
+    'FloatLit'
+}
+
+fn scanString(inout lexer: Lexer) -> bool {
+    lexer.pos += 1
+    escaped := false
+    loop {
+        c := lexer.peek()
+        if c == '' or c.isNewLine() { break }
+        lexer.pos += c.byteLen()
+        if escaped { escaped = false }
+        elif c == '\'' { return true }
+        elif c == '\\' { escaped = true }
+    }
+    false
+}
+
+fn scanOther(inout lexer: Lexer, first: str) -> str {
+    if first == '' { return 'Eof' }
+    if first.isNewLine() {
+        lexer.pos += 1
+        if first == '\r' { lexer.eatSpelling!('\n') }
+        return 'NewLine'
+    }
+    if first.isSpace() {
+        while lexer.peek().isSpace() { lexer.pos += lexer.peek().byteLen() }
+        return 'WS'
+    }
+    if first == '#' {
+        while lexer.peek() != '' and not lexer.peek().isNewLine() {
+            lexer.pos += lexer.peek().byteLen()
+        }
+        return 'Comment'
+    }
+    if first.isAsciiDigit() { return lexer.scanNumber!() }
+    if first.isIdentStart() { return lexer.scanWord!() }
+    i := 0
+    while i < punctuation.len() {
+        if lexer.eatSpelling!(punctuation[i]) { return punctuation[i] }
+        i += 1
+    }
     lexer.pos += first.byteLen()
     'Unknown'
 }
 
-fn isNewLine(c) { c == '\r' or c == '\n' }
-fn isSpace(c) { c.isWhiteSpace() and not c.isNewLine() }
-fn isIdentStart(c) { c == '_' or c.isXidStart() }
-
-# At a UTF-8 boundary, scalarAt yields one scalar as str or () at EOF.
-fn peek(lexer) -> str | unit { lexer.input.text.scalarAt(lexer.pos) }
-
-fn skipWhile(inout lexer, predicate: (str) -> bool) {
-    loop {
-        match lexer.peek() {
-            () => return
-            c if predicate(c) => lexer.pos += c.byteLen()
-            _ => return
-        }
+# Only slice with local offsets. Tokens carry global offsets, even at EOF.
+pub fn nextToken(inout lexer: Lexer) -> Token {
+    start := lexer.pos
+    first := lexer.peek()
+    kind := 'StrLit'
+    terminated := true
+    if first == '\'' {
+        terminated = lexer.scanString!()
+    } else {
+        kind = lexer.scanOther!(first)
     }
+    if kind != 'WS' and kind != 'Comment' and kind != 'NewLine' {
+        lexer.afterDot = kind == '.'
+    }
+    text := lexer.input.sliceBytes(start, lexer.pos)
+    { kind, text, span: { start: lexer.base + start, end: lexer.base + lexer.pos }, terminated }
 }

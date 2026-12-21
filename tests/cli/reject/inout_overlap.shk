@@ -1,0 +1,4 @@
+fn bump(inout x: int) -> int { x += 1; x }
+fn set(inout x: int, value: int) -> unit { x = value }
+n := 0
+set(inout n, bump(inout n))

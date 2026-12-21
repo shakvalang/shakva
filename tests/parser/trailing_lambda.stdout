@@ -1,0 +1,17 @@
+File 0..30
+  Call 0..15
+    Ident 0..1 f
+    Args 1..4
+      Ident 2..3 x
+    Lambda 5..15
+      Param 7..8
+        Pattern 7..8 y
+      Ident 12..13 y
+  If 16..29
+    Branch 16..29
+      Call 19..23
+        Ident 19..20 f
+        Args 20..23
+          Ident 21..22 x
+      Body 24..29
+        Ident 26..27 y

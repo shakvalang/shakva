@@ -1,0 +1,14 @@
+type Node = { text: str, children: [Node] }
+
+fn leaf(text: str) -> Node { { text, children: [] } }
+fn append(inout node: Node, child: Node) -> unit {
+    node.children.push!(child)
+}
+
+root := leaf('root')
+root.append!(leaf('first'))
+copy := root
+copy.append!(leaf('second'))
+root.append!(leaf('third'))
+println(copy.children[1].text)
+println(root.children[1].text)

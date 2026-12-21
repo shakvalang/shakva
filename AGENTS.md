@@ -46,7 +46,7 @@ python3 tests/run.py
 - Check [Shakva semantics](docs/semantics.md) for agreed behavior and open questions.
 - Use the [grammar](docs/shakva.ebnf) for syntax. Its comments resolve ambiguities
   in trailing lambdas, `match`, `break` and `do … while`.
-- Read the partial grammar alongside the [parser sketch](shkc/parse.shk) to
+- Read the partial grammar alongside the [parser sketch](shkc/sketches/parse.shk) to
   identify syntax needed for bootstrapping. The sketch explores extensions
   such as `try … catch`.
 - Ask the author when a sketch leaves a design choice open.

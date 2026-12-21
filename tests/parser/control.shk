@@ -1,0 +1,4 @@
+match x {
+    (я, _) if я == '🙂' => return я
+    _ => { break }
+}

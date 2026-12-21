@@ -1,11 +1,14 @@
 use crate::{
     source_file::{Span, Spanned},
     symbol::Symbol,
-    syntax::LitConstKind,
+    syntax::{LitConstKind, Token},
 };
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct ShakvaFile {
+    pub functions: Vec<Function>,
+    pub records: Vec<Record>,
+    pub constants: Vec<(Token, Vec<Expr>)>,
     pub exprs: Vec<Expr>,
 }
 
@@ -15,14 +18,51 @@ pub struct Expr {
     pub span: Span,
 }
 
+/// A stage0 function with explicit parameter and result types.
+#[derive(Debug)]
+pub struct Function {
+    pub name: Token,
+    pub params: Vec<Param>,
+    pub result: TypeName,
+    pub body: Spanned<Body>,
+}
+
+/// A named parameter, optionally passed by mutable reference.
+#[derive(Debug)]
+pub struct Param {
+    pub name: Token,
+    pub inout: bool,
+    pub ty: TypeName,
+}
+
+/// A record alias with fields in declaration order.
+#[derive(Debug)]
+pub struct Record {
+    pub name: Token,
+    pub fields: Vec<(Token, TypeName)>,
+}
+
+/// A simple type name or a single list layer around that name.
+#[derive(Debug)]
+pub struct TypeName {
+    pub name: Token,
+    pub list: bool,
+}
+
 #[derive(Debug)]
 pub enum ExprKind {
+    Bool(bool),
+    Record(Vec<(Token, Expr)>),
+    List(Vec<Expr>),
+    Field(Box<Expr>, Token),
+    Index(Box<Expr>, Box<Expr>),
+    InOut(Box<Expr>),
     Bind {
         pat: Spanned<Pattern>,
         init: Box<Expr>,
     },
     Assign {
-        name: Spanned<Symbol>,
+        place: Box<Expr>,
         op: AssignOp,
         rhs: Box<Expr>,
     },
@@ -162,6 +202,7 @@ pub enum InfixOp {
     Or,
     And,
     Eq,
+    Ne,
     Gt,
     Ge,
     Lt,
@@ -183,7 +224,7 @@ impl InfixOp {
             Or => (1, 2),
             And => (3, 4),
             // (5, 6) is taken by prefix `not`.
-            Eq | Gt | Ge | Lt | Le => (7, 8),
+            Eq | Ne | Gt | Ge | Lt | Le => (7, 8),
             Add | Sub => (9, 10),
             Mul | Div | Mod | IntDiv => (11, 12),
             // (13, 14) is taken by prefix `-`
@@ -214,6 +255,8 @@ impl PrefixOp {
 #[derive(Debug)]
 pub enum CompareOp {
     Eq,
+    /// Inequality (`!=`).
+    Ne,
     Gt,
     Ge,
     Lt,
