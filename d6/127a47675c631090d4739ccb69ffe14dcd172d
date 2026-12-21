@@ -1,0 +1,25 @@
+docs/semantics.md
+  s_8a11b7ce6d4345::t_3481d07c311a34 113,289-304,306-323
+shkc/lex.shk
+  s_8a11b7ce6d4345::t_3481d07c311a34 27,29,41,66,80,108,131,139,150-152,155,157
+shkc/parse.shk
+  s_8a11b7ce6d4345::t_3481d07c311a34 1,31,48,52,60,96,105,115,131,158,174,180,182,184,190,198
+docs/shakva.ebnf
+  s_8a11b7ce6d4345::t_3481d07c311a34 39-41,44-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d6127a47675c631090d4739ccb69ffe14dcd172d",
+  "prompts": {},
+  "sessions": {
+    "s_8a11b7ce6d4345": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29875-d5eb-7311-82e1-c9f653722de3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
