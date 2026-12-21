@@ -1,0 +1,93 @@
+tests/cli/run/nested_alias.shk
+  s_efd3da13752016::t_401573f01ce167 1-4
+tests/cli/reject/inout_receiver.shk
+  s_efd3da13752016::t_401573f01ce167 1
+docs/semantics.md
+  s_efd3da13752016::t_7a219057eae3cc 295,297,299-302
+  s_efd3da13752016::t_b5fb4fe32cebce 37-47,291-294,296,298,305-309,311
+  s_efd3da13752016::t_401573f01ce167 24,36,52-53,64-66
+tests/cli/run/record_field_order.shk
+  s_efd3da13752016::t_401573f01ce167 1-2
+tests/parser/declaration.shk
+  s_efd3da13752016::t_401573f01ce167 1
+tests/checker/unknown_assignment.stderr
+  s_efd3da13752016::t_4039758df33b57 1
+tests/cli/run/tree.shk
+  s_efd3da13752016::t_401573f01ce167 1
+tests/run.py
+  s_efd3da13752016::t_4039758df33b57 85-86
+shkc/emit.shk
+  s_efd3da13752016::t_401573f01ce167 113
+tests/cli/run/recursive_alias.shk
+  s_efd3da13752016::t_401573f01ce167 1-2
+tests/parser/reject.shk
+  s_efd3da13752016::t_401573f01ce167 3
+tests/parser/declaration.stdout
+  s_efd3da13752016::t_aa878f10fc5dfd 1-23
+docs/bootstrap.md
+  s_efd3da13752016::t_b5fb4fe32cebce 111
+  s_efd3da13752016::t_7a219057eae3cc 112-113
+  s_efd3da13752016::t_d1218f4cc647ff 110
+shkc/sketches/parse.shk
+  s_efd3da13752016::t_401573f01ce167 131
+tests/cli/reject/record_field_name.shk
+  s_efd3da13752016::t_401573f01ce167 1-2
+tests/parser/aliases.stdout
+  s_efd3da13752016::t_aa878f10fc5dfd 1-11
+shkc/check.shk
+  s_efd3da13752016::t_401573f01ce167 3,6-8,10-11
+tests/cli/run/inout_fields.shk
+  s_efd3da13752016::t_401573f01ce167 1
+tests/cli/run/record_alias.shk
+  s_efd3da13752016::t_401573f01ce167 1-2
+shkc/parse.shk
+  s_efd3da13752016::t_401573f01ce167 3-6
+  s_dff03b4573eec5::t_24c935cff2bc20 142
+shkc/lex.shk
+  s_efd3da13752016::t_401573f01ce167 17-19
+shkc/sketches/lex.shk
+  s_efd3da13752016::t_401573f01ce167 17-18,20-23,26-29
+tests/cli/reject/record_field_type.shk
+  s_efd3da13752016::t_401573f01ce167 1-4
+docs/proposals/nominal-types.md
+  s_efd3da13752016::t_b5fb4fe32cebce 8-11,142,146
+  s_efd3da13752016::t_401573f01ce167 18,25-27,51-55,60,64-66,80-84,95,111-113,134-135
+tests/cli/reject/unknown_assignment.stderr
+  s_dff03b4573eec5::t_5b84737596fde3 1-6
+bootstrap/src/syntax/parse.rs
+  s_dff03b4573eec5::t_fb5493b871ede3 94
+docs/shakva.ebnf
+  s_dff03b4573eec5::t_3c93872ed2560a 38
+tests/cli/reject/unknown_assignment.shk
+  s_dff03b4573eec5::t_44d0650053fa7a 1
+tests/lexer.json
+  s_dff03b4573eec5::t_163d176c355bc2 18-21
+tests/parser/aliases.shk
+  s_dff03b4573eec5::t_a62a90ccbe546b 1-3
+tests/parser/reject.stderr
+  s_dff03b4573eec5::t_79e5a618691f00 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5da4d42eb205eb49672e7c5a47f7b4bd4869ba0f",
+  "prompts": {},
+  "sessions": {
+    "s_dff03b4573eec5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29a30-49fd-7781-a395-e68e2488e68d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    },
+    "s_efd3da13752016": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29a2f-7348-7e41-b699-0e898de442cb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
