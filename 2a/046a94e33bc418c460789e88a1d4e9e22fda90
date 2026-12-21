@@ -1,0 +1,78 @@
+tests/cli/reject/scalar_scope.shk
+  s_432596151a2e68::t_7055e4498a2607 1-2
+bootstrap/src/syntax/lexer.rs
+  s_432596151a2e68::t_8788aebc57d720 92
+tests/cli/reject/break_outside_loop.stderr
+  s_432596151a2e68::t_7055e4498a2607 1-6
+tests/cli/run/scalar_cursor.shk
+  s_432596151a2e68::t_50a18dcad42cc9 1-9
+tests/cli/run/scalar_cursor.stdout
+  s_432596151a2e68::t_50a18dcad42cc9 1-6
+bootstrap/src/query/analyze.rs
+  s_432596151a2e68::t_8788aebc57d720 15-22,30,36-42,50,90,98,128-131,159,165-169,171-178,180-193,209-244,251,257,300-343,355
+tests/cli/run/empty_scalar.stdout
+  s_432596151a2e68::t_7055e4498a2607 1-2
+tests/cli/reject/break_outside_loop.shk
+  s_432596151a2e68::t_7055e4498a2607 1
+tests/cli/reject/scalar_arity.shk
+  s_432596151a2e68::t_7055e4498a2607 1
+bootstrap/src/query/codegen.rs
+  s_432596151a2e68::t_8788aebc57d720 1,41-52,90,103-127
+tests/cli/runtime/scalar_boundary.stderr
+  s_432596151a2e68::t_7055e4498a2607 1
+tests/cli/reject/scalar_scope.stderr
+  s_432596151a2e68::t_7055e4498a2607 1-6
+bootstrap/src/syntax/parse.rs
+  s_432596151a2e68::t_7055e4498a2607 188
+  s_432596151a2e68::t_8788aebc57d720 93-138,141-144,146-162,164-179,181,311-319,324
+bootstrap/src/query/runtime.c
+  s_432596151a2e68::t_8788aebc57d720 17-36
+tests/cli/reject/pub_identifier.stderr
+  s_432596151a2e68::t_7055e4498a2607 1
+tests/cli/reject/scalar_offset.shk
+  s_432596151a2e68::t_7055e4498a2607 1
+tests/cli/reject/scalar_union.stderr
+  s_432596151a2e68::t_7055e4498a2607 1-6
+bootstrap/src/syntax/ast.rs
+  s_432596151a2e68::t_8788aebc57d720 38,41,136-137
+README.md
+  s_432596151a2e68::t_7055e4498a2607 17-18,25-32
+tests/cli/run/scalar_binding.shk
+  s_432596151a2e68::t_7055e4498a2607 1-11
+tests/cli/reject/scalar_arity.stderr
+  s_432596151a2e68::t_7055e4498a2607 1-6
+tests/cli/run/scalar_binding.stdout
+  s_432596151a2e68::t_7055e4498a2607 1-3
+tests/cli/runtime/scalar_bounds.shk
+  s_432596151a2e68::t_7055e4498a2607 1
+tests/cli/runtime/scalar_boundary.shk
+  s_432596151a2e68::t_7055e4498a2607 1
+tests/cli/reject/scalar_offset.stderr
+  s_432596151a2e68::t_7055e4498a2607 1-6
+tests/cli/reject/scalar_union.shk
+  s_432596151a2e68::t_7055e4498a2607 1
+tests/cli/runtime/scalar_bounds.stderr
+  s_432596151a2e68::t_7055e4498a2607 1
+tests/cli/reject/scalar_missing_arm.stderr
+  s_432596151a2e68::t_7055e4498a2607 1-6
+tests/cli/run/empty_scalar.shk
+  s_432596151a2e68::t_7055e4498a2607 1-3
+tests/cli/reject/scalar_missing_arm.shk
+  s_432596151a2e68::t_7055e4498a2607 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2a046a94e33bc418c460789e88a1d4e9e22fda90",
+  "prompts": {},
+  "sessions": {
+    "s_432596151a2e68": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e6-e80f-70f1-931a-0f69a926ccd5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
