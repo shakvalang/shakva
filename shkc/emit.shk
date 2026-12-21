@@ -110,7 +110,7 @@ fn emitTemp(id: int) -> unit {
     print(id)
 }
 
-type Emitter = { next: int, depth: int }
+type Emitter := { next: int, depth: int }
 
 fn indent(g: Emitter) -> unit {
     i := 0

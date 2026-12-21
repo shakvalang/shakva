@@ -82,7 +82,8 @@ def frontend(compiler, phase, selected=None):
     if phase == "checker":
         sources = [*CHECKER, "shkc/check_main.shk"]
         inputs.append(TESTS / "cli/run/shadowing.shk")
-        for case in ("unknown_name", "out_of_scope", "string_add", "missing_comparison",
+        for case in ("unknown_name", "unknown_assignment", "out_of_scope",
+                     "string_add", "missing_comparison",
                      "duplicate_binding", "string_assignment", "string_add_assign", "shadow_println"):
             inputs.append(TESTS / "cli/reject" / f"{case}.shk")
     else:

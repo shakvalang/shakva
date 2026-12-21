@@ -1,9 +1,9 @@
 # Leaves preserve source spelling. Interior nodes store the operator or
 # declared name where relevant. Children are always in source order.
-type Node = { kind: str, text: str, span: Span, children: [Node] }
-type ParseError = { message: str, span: Span }
-type Parsed = { tree: Node, errors: [ParseError] }
-type Parser = {
+type Node := { kind: str, text: str, span: Span, children: [Node] }
+type ParseError := { message: str, span: Span }
+type Parsed := { tree: Node, errors: [ParseError] }
+type Parser := {
     tokens: [Token], pos: int, errors: [ParseError], failed: bool, depth: int,
 }
 
@@ -139,7 +139,7 @@ fn fileItem(inout p: Parser) -> Node {
     if p.take!('type') {
         decl := node('Type', p.require!('Ident'))
         decl.span.start = token.span.start
-        p.require!('=')
+        p.require!(':=')
         decl.add!(p.parseType!())
         return decl
     }

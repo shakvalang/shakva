@@ -1,0 +1,11 @@
+File 0..78
+  Type 0..19 Integer
+    TypeName 16..19 int
+  Type 20..46 Number
+    Union 35..46
+      TypeName 35..38 int
+      TypeName 41..46 float
+  Type 47..77 Callback
+    FunctionType 64..77
+      TypeName 65..68 int
+      TypeName 73..77 unit

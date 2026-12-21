@@ -1,0 +1,6 @@
+error: unknown name `missing`
+  ┌─ unknown_assignment.shk:1:1
+  │
+1 │ missing = 1
+  │ ^^^^^^^
+

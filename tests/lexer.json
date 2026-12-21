@@ -16,6 +16,10 @@
     "tokens": [["IntLit", 3], [".", 4], ["Ident", 6], ["(", 7], [")", 8], ["Eof", 8]]
   },
   {
+    "source": "type X := int",
+    "tokens": [["type", 4], ["WS", 5], ["Ident", 6], ["WS", 7], [":=", 9], ["WS", 10], ["Ident", 13], ["Eof", 13]]
+  },
+  {
     "source": "pub public",
     "tokens": [["pub", 3], ["WS", 4], ["Ident", 10], ["Eof", 10]]
   },

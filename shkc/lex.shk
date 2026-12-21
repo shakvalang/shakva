@@ -14,9 +14,9 @@ const punctuation := [
     '(', ')', '[', ']', '{', '}', ',', ':', ';', '.', '?', '!', '|',
 ]
 
-type Span = { start: int, end: int }
-type Token = { kind: str, text: str, span: Span, terminated: bool }
-type Lexer = { input: str, base: int, pos: int, afterDot: bool }
+type Span := { start: int, end: int }
+type Token := { kind: str, text: str, span: Span, terminated: bool }
+type Lexer := { input: str, base: int, pos: int, afterDot: bool }
 
 pub fn newLexer(input: str, base: int) -> Lexer {
     { input, base, pos: 0, afterDot: false }
