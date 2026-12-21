@@ -1,0 +1,22 @@
+docs/sylva.md
+  s_4a15d4f4b48a9a::t_b5c36c908a6e74 68
+  s_4a15d4f4b48a9a::t_390733a298fe16 1-67,69-92
+docs/bootstrap.md
+  s_4a15d4f4b48a9a::t_390733a298fe16 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4724a81b769f1abd6c3995ef5397f186818a509f",
+  "prompts": {},
+  "sessions": {
+    "s_4a15d4f4b48a9a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2992c-82c8-7ad2-9ac3-61d1876b094c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
