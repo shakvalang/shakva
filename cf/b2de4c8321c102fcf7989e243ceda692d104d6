@@ -1,0 +1,19 @@
+docs/shakva.ebnf
+  s_fd9806c4a5d6ab::t_ccdd77d16591c4 131-135,137-138,145,160-164,169-172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cfb2de4c8321c102fcf7989e243ceda692d104d6",
+  "prompts": {},
+  "sessions": {
+    "s_fd9806c4a5d6ab": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2989d-1cc8-7e22-b94a-a08b4ec8b1b2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
