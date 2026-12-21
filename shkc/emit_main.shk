@@ -1,9 +1,12 @@
-errors := emitC(readChecked())
+driver := import 'driver'
+emitter := import 'emit'
+
+errors := emitter.emitC(driver.readChecked())
 if errors.len() != 0 {
     i := 0
     while i < errors.len() {
         error := errors[i]
-        diagnostic('error', error.span, error.message, '')
+        driver.diagnostic('error', error.span, error.message, '')
         i += 1
     }
     exit(1)

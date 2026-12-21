@@ -1,0 +1,6 @@
+error: tuple pattern requires the exact shape or trailing `...`
+  ┌─ closed_pattern.shk:1:1
+  │
+1 │ (x, y) := (1, 2, 3)
+  │ ^^^^^^
+

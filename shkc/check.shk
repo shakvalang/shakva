@@ -1,21 +1,26 @@
+lex := import 'lex'
+parser := import 'parse'
+type Span := lex.Span
+type Node := parser.Node
+
 # A local's declaration span identifies it even when a nested scope reuses
 # its spelling. Only Ident nodes need a link to a different source span.
-type CheckedNode := {
+pub type CheckedNode := (
     kind: str, text: str, span: Span, ty: str, declaration: Span, children: [CheckedNode],
-}
-type CheckNote := { span: Span, message: str }
-type CheckError := { span: Span, message: str, name: str, notes: [CheckNote] }
-type Checked := { tree: CheckedNode, errors: [CheckError] }
+)
+pub type CheckNote := (span: Span, message: str)
+type CheckError := (span: Span, message: str, name: str, notes: [CheckNote])
+type Checked := (tree: CheckedNode, errors: [CheckError])
 
-type Binding := { name: str, span: Span, ty: str }
-type Checker := { bindings: [Binding], errors: [CheckError] }
+type Binding := (name: str, span: Span, ty: str)
+type Checker := (bindings: [Binding], errors: [CheckError])
 
 fn checked(n: Node, ty: str, children: [CheckedNode]) -> CheckedNode {
-    { kind: n.kind, text: n.text, span: n.span, ty, declaration: n.span, children }
+    (kind: n.kind, text: n.text, span: n.span, ty:, declaration: n.span, children:)
 }
 
 fn report(inout c: Checker, span: Span, message: str) -> unit {
-    c.errors.push!({ span, message, name: '', notes: [] })
+    c.errors.push!((span:, message:, name: '', notes: []))
 }
 
 fn unsupported(inout c: Checker, n: Node) -> CheckedNode {
@@ -35,7 +40,7 @@ fn resolve(inout c: Checker, n: Node) -> CheckedNode {
             return result
         }
     }
-    c.errors.push!({ span: n.span, message: 'unknown name', name: n.text, notes: [] })
+    c.errors.push!((span: n.span, message: 'unknown name', name: n.text, notes: []))
     checked(n, 'error', [])
 }
 
@@ -45,8 +50,8 @@ fn bindingName(pattern: Node) -> bool {
     # Pattern also represents literal tests. Use the lexer's distinction
     # between identifiers and literals, including true and false.
     if pattern.kind != 'Pattern' { return false }
-    lexer := newLexer(pattern.text, pattern.span.start)
-    lexer.nextToken!().kind == 'Ident'
+    lexer := lex.newLexer(pattern.text, pattern.span.start)
+    lex.nextToken(inout lexer).kind == 'Ident'
 }
 
 fn declare(inout c: Checker, pattern: Node, ty: str, scopeStart: int) -> unit {
@@ -57,22 +62,22 @@ fn declare(inout c: Checker, pattern: Node, ty: str, scopeStart: int) -> unit {
         return
     }
     if outputFunction(name) {
-        c.errors.push!({ span: pattern.span, message: 'cannot shadow', name, notes: [] })
+        c.errors.push!((span: pattern.span, message: 'cannot shadow', name:, notes: []))
         return
     }
     i := scopeStart
     while i < c.bindings.len() {
         previous := c.bindings[i]
         if previous.name == name {
-            c.errors.push!({
+            c.errors.push!((
                 span: pattern.span, message: 'duplicate binding in this scope', name: '',
-                notes: [{ span: previous.span, message: 'first declared here' }],
-            })
+                notes: [(span: previous.span, message: 'first declared here')],
+           ))
             return
         }
         i += 1
     }
-    c.bindings.push!({ name, span: pattern.span, ty })
+    c.bindings.push!((name:, span: pattern.span, ty:))
 }
 
 fn requireInt(inout c: Checker, value: CheckedNode) -> unit {
@@ -153,10 +158,10 @@ fn checkAssignment(inout c: Checker, n: Node) -> CheckedNode {
         }
         c.requireInt!(value)
     } elif target.ty != value.ty and target.ty != 'error' and value.ty != 'error' {
-        c.errors.push!({
+        c.errors.push!((
             span: value.span, message: 'assignment changes the type of the binding', name: '',
-            notes: [{ span: target.declaration, message: 'declared here' }],
-        })
+            notes: [(span: target.declaration, message: 'declared here')],
+       ))
     }
     checked(n, 'unit', [target, value])
 }
@@ -193,12 +198,12 @@ fn checkBlock(inout c: Checker, n: Node) -> CheckedNode {
     block
 }
 
-fn newChecker() -> Checker { { bindings: [], errors: [] } }
+fn newChecker() -> Checker { (bindings: [], errors: []) }
 
 # Check a File from a successful parseFile. Only use the typed tree if
 # errors is empty. All spans retain the parser's global byte coordinates.
 pub fn checkFile(tree: Node) -> Checked {
     c := newChecker()
     result := c.checkBlock!(tree)
-    { tree: result, errors: c.errors }
+    (tree: result, errors: c.errors)
 }

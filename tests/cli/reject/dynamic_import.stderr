@@ -1,0 +1,6 @@
+error: expected a static import path
+  ┌─ dynamic_import.shk:2:8
+  │
+2 │ import path
+  │        ^^^^
+

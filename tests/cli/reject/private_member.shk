@@ -1,0 +1,2 @@
+a := import '../../modules/counter'
+println(a.hidden)

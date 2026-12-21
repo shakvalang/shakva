@@ -1,0 +1,2 @@
+m := mod { pub fn square(x: int) { x * x } }
+m.square = { x => x }

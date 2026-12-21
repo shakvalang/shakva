@@ -1,0 +1,6 @@
+error: value has an incompatible type
+  ┌─ closed_tuple.shk:2:5
+  │
+2 │ use((1, 2, 3))
+  │     ^^^^^^^^^
+

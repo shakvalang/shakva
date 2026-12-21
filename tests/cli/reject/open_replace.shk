@@ -1,0 +1,4 @@
+type Point := (x: int, ...)
+fn reset(inout p: Point) { p = (x: 0) }
+p := (x: 5, y: 10)
+reset(inout p)

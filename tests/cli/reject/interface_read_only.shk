@@ -1,0 +1,3 @@
+fn change(inout m: (fn f() -> int, ...)) { m.f = { => 3 } }
+a := (f: { => 1 })
+change(inout a)

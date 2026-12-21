@@ -1,0 +1,6 @@
+error: cannot resolve import `missing`
+  ┌─ missing_import.shk:1:1
+  │
+1 │ import 'missing'
+  │ ^^^^^^^^^^^^^^^^
+

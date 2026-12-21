@@ -4,6 +4,13 @@ The [bootstrap plan](docs/bootstrap.md) tracks progress toward a Shakva
 compiler that can rebuild itself through C. The Rust compiler (stage0)
 can build a Shakva compiler that translates the Fibonacci example to C11.
 
+## Modules and tuples
+
+Run `cargo run --quiet -- examples/modules.shk` to build and execute
+a program using an imported module, a local module and an open interface.
+[Files and modules](docs/modules.md) describes the execution model.
+The [bootstrap plan](docs/bootstrap.md#modules-and-tuples) lists current limits.
+
 ## Generate C with Shakva
 
 Build the [generator](shkc/emit.shk) from the repository root, then use
@@ -11,8 +18,7 @@ it to translate one file from stdin. This requires Rust, Cargo and a C11
 compiler available as `cc`.
 
 ```sh
-cargo run --quiet -- shkc/lex.shk shkc/parse.shk shkc/check.shk shkc/driver.shk \
-    shkc/emit.shk shkc/emit_main.shk -o target/emit
+cargo run --quiet -- shkc/emit_main.shk -o target/emit
 target/emit < examples/fibonacci.shk > target/fibonacci.c
 cc -std=c11 target/fibonacci.c -o target/fibonacci
 target/fibonacci
@@ -30,7 +36,7 @@ Build the [lexer](shkc/lex.shk), [parser](shkc/parse.shk) and
 This requires Rust, Cargo and a C11 compiler available as `cc`.
 
 ```sh
-cargo run --quiet -- shkc/lex.shk shkc/parse.shk shkc/main.shk -o target/parse
+cargo run --quiet -- shkc/main.shk -o target/parse
 target/parse < examples/fibonacci.shk
 target/parse < shkc/parse.shk
 ```
@@ -40,7 +46,8 @@ kind, its half-open byte range and optional text. Indentation shows the
 parent-child relationship. Syntax errors go to stderr with exit code 1.
 
 To consume the tree in another Shakva pass, compile your entry file in
-place of `shkc/main.shk` and call `parseFile(input, 0)`. See the
+place of `shkc/main.shk`. Import the parser with `parser := import 'parse'`
+from that directory and call `parser.parseFile(input, 0)`. See the
 [bootstrap scope](docs/bootstrap.md#stage0-scope-for-the-parser).
 
 ## Check Fibonacci with Shakva
@@ -49,8 +56,7 @@ Build the [checker](shkc/check.shk) and inspect the types and bindings
 of the example without running it.
 
 ```sh
-cargo run --quiet -- shkc/lex.shk shkc/parse.shk shkc/check.shk shkc/driver.shk \
-    shkc/check_main.shk -o target/check
+cargo run --quiet -- shkc/check_main.shk -o target/check
 target/check < examples/fibonacci.shk
 ```
 

@@ -1,6 +1,7 @@
 # Shakva semantics
 
 These rules describe the language alongside the [grammar](shakva.ebnf).
+[Files and modules](modules.md) specifies execution, visibility and captures.
 The [bootstrap plan](bootstrap.md) tracks which features stage0 needs.
 
 ## Built-in types
@@ -38,7 +39,7 @@ new type identity, constructor or namespace.
 
 ```shakva
 type Integer := int
-type Point := { x: int, y: int }
+type Point := (x: int, y: int)
 type Number := int | float
 type Callback := (int) -> unit
 ```
@@ -61,8 +62,8 @@ A union of records can use a shared field as a discriminant. For example,
 the lexer excludes `'StrLit'` from `PlainKind` and uses these records:
 
 ```shakva
-type PlainToken := { kind: PlainKind, text: str, span: Span }
-type StrLit := { kind: 'StrLit', text: str, span: Span, terminated: bool }
+type PlainToken := (kind: PlainKind, text: str, span: Span)
+type StrLit := (kind: 'StrLit', text: str, span: Span, terminated: bool)
 type Token := PlainToken | StrLit
 ```
 
@@ -102,23 +103,48 @@ Assigning an arbitrary `str` removes the earlier restriction to literals.
 
 ## Tuples and records
 
-Parentheses group a single type, value or pattern. A trailing comma
-distinguishes a one-element tuple `(x,)` from a grouped value `(x)`.
-Tuple fields use zero-based indices. Record fields use names. Given
-bindings `x` and `y`, `{ y, x }` means `{ y: y, x: x }`.
-
-Two record types are identical when they have the same field names and
-the corresponding fields have identical types. Field order and alias
-names do not affect type identity.
+A tuple has an ordered sequence of positional fields and a set of
+named fields. A record is a tuple with only named fields. Count only
+positional fields when assigning indices starting at zero. Evaluate all
+initializers in source order. Reject duplicate field names.
 
 ```shakva
-pair := (1, 'a')
-pair.0 += 1
-(i, s) := pair
+x := 10
+p := (x:, 20, y: 30, 40)
+p.0 += 1
+(first, y: height, x: width, second) := p
 ```
 
-Here `i` is `2` and `s` is `'a'`. Spreading a tuple in a call, as in
-`f(...pair)`, supplies its components as separate arguments in order.
+Here `first` is 21, `second` is 40, `height` is 30 and `width` is 10.
+In expressions and patterns `x:` abbreviates `x: x`. A single unlabelled
+component in parentheses groups a type, pattern or expression. Use
+`(x,)` for a singleton. Both `(x: 1)` and `(x:)` have one named field.
+`()` is the empty tuple. Braces delimit bodies and lambdas.
+
+Closed types and patterns require exactly the positional count and set
+of named members. Type identity also requires identical corresponding
+types and member permissions. Named field order and alias spelling do
+not matter. A final `...` admits extra fields of either kind. Positional
+requirements then match a prefix. In a pattern the rest binds no name.
+In a call `f(...pair)` expands a closed, purely positional tuple in index
+order, evaluating the tuple once.
+
+```shakva
+type Point := (x: int, y: int, ...)
+fn move(p: Point) { p.x += 1; p }
+a := (x: 3, y: 4, color: 'red')
+b := move(a)
+(x:, y:, ...) := b
+```
+
+Each open parameter has an independent remainder. Inside `move` only
+`x` and `y` are accessible. The inferred result keeps the input shape,
+including `b.color`. Returning either of two inputs can infer a union of
+their shapes. An explicit `-> Point` exposes only the promised fields.
+An `inout` argument must also support every possible write, so replacing
+an open parameter with a closed pair that loses fields is invalid.
+
+See [modules](modules.md) for type, constant and function members.
 
 ## Lists
 
@@ -166,8 +192,8 @@ components of `position`, and `name` binds the value of the field with
 the same name.
 
 ```shakva
-item := { position: (3, 4), name: 'A' }
-{ position: (x, y), name } := item
+item := (position: (3, 4), name: 'A')
+(position: (x, y), name:) := item
 ```
 
 ### Exhaustiveness and reachability
@@ -314,7 +340,7 @@ value, including nested collections. Implementations may share storage
 as long as changes to one copy are invisible to the other.
 
 ```shakva
-a := { items: [] }
+a := (items: [])
 b := a
 b.items.push!(42)
 ```
@@ -476,8 +502,13 @@ makeSetter := { inout x => { v => x = v } }  # Error
 
 ### Method calls
 
-A method call passes the receiver as the first argument to a free function.
-The syntax determines how the receiver is passed before overload resolution.
+For `x.f(args)` consider the callable member `(x.f)(args)` and the free
+call `f(x, args)` (UFCS). Evaluate the receiver once. Check arity and
+argument types before checking passing modes. Reject two applicable
+interpretations as ambiguous and suggest the explicit forms. A missing
+member or an unrelated overload does not block the other interpretation.
+`x.f!(args)` considers only the free call with a mutable receiver.
+The table shows the free-function interpretations.
 
 | Method call | Equivalent function call |
 | --- | --- |
@@ -531,7 +562,7 @@ the receiver, and any `inout` or `!` markers at the call site. Once a
 function is selected, the compiler checks the call against its parameter modes.
 A mismatch is a compile-time error and never triggers another search.
 
-Which arguments participate in overload resolution remains open.
+All argument types participate, including the receiver of a free call.
 
 ## Evaluation order
 

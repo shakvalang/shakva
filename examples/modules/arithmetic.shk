@@ -1,0 +1,6 @@
+pub fn multiplier(factor: int) {
+    mod {
+        pub fn multiply(x: int) { x * factor }
+        factor
+    }
+}

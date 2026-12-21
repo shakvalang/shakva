@@ -1,0 +1,3 @@
+count := 0
+inc := { => count += 1 }
+box := (inc:)

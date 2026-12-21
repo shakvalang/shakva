@@ -1,0 +1,6 @@
+error: cannot modify a read-only member
+  ┌─ read_only_member.shk:2:3
+  │
+2 │ m.square = { x => x }
+  │   ^^^^^^
+

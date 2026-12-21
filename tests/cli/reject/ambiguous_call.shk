@@ -1,0 +1,3 @@
+fn run(t: (fn run() -> int, ...)) { 0 }
+task := mod { pub fn run() { 1 } }
+task.run()

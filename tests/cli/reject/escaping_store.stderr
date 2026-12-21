@@ -1,0 +1,8 @@
+error: mutable capture may escape
+  ┌─ escaping_store.shk:3:9
+  │
+2 │ inc := { => count += 1 }
+  │ --- closure created here
+3 │ box := (inc:)
+  │         ^^^
+

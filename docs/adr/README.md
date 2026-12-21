@@ -10,6 +10,7 @@
 | 0006 | [Lower checked stage0 expressions to C temporaries](0006-stage0-lowering.md) | accepted |
 | 0007 | [Self-host the Shakva compiler through C](0007-self-host-through-c.md) | accepted |
 | 0008 | [Pass a checked tree to the Shakva backend](0008-checked-tree.md) | proposed |
+| 0009 | [Compile each module to a repeatable initializer](0009-module-initializers.md) | proposed |
 
 ## Adding a decision
 

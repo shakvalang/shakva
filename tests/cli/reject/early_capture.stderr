@@ -1,0 +1,8 @@
+error: `n` is not initialized
+  ┌─ early_capture.shk:3:11
+  │
+3 │ if true { return }
+  │           ^^^^^^
+4 │ n := 10
+  │ - initialized here
+

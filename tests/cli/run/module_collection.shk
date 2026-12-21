@@ -1,0 +1,7 @@
+m := mod { pub n := 1; 42; }
+xs := [m]
+m.n += 1
+item := xs[0]
+println(item.n)
+println(m.n)
+println(xs[0].0)

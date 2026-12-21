@@ -1,3 +1,6 @@
+lex := import '../shkc/lex'
+type Token := lex.Token
+
 # Length framing preserves newlines and NUL bytes in the original spelling.
 fn dump(token: Token) -> unit {
     print(token.kind)
@@ -10,13 +13,13 @@ fn dump(token: Token) -> unit {
 }
 
 fn scan(input: str, base: int) -> unit {
-    lexer := newLexer(input, base)
+    lexer := lex.newLexer(input, base)
     loop {
-        token := lexer.nextToken!()
+        token := lex.nextToken(inout lexer)
         dump(token)
         if token.kind == 'Eof' { break }
     }
-    dump(lexer.nextToken!())
+    dump(lex.nextToken(inout lexer))
 }
 
 input := readStdin()

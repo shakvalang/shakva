@@ -1,0 +1,2 @@
+fn use(t: (int, int)) { t.0 }
+use((1, 2, 3))

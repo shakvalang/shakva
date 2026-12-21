@@ -1,7 +1,7 @@
 # Lexer sketch. Fixed spellings are string literal types in TokenKind.
 # Keep the original text, including escapes and leading zeros.
 const keywords := [
-    'const', 'type', 'pub', 'fn', 'inout', 'is', 'and', 'or', 'not', 'true', 'false',
+    'const', 'type', 'import', 'mod', 'pub', 'fn', 'inout', 'is', 'and', 'or', 'not', 'true', 'false',
     'if', 'elif', 'else', 'match', 'for', 'in', 'while', 'do', 'loop',
     'break', 'continue', 'return', 'try', 'catch', 'finally', 'throw',
 ]
@@ -23,15 +23,15 @@ type PlainKind := SpecialKind | NumberKind | Keyword | Punctuation | '_'
 type TokenKind := PlainKind | 'StrLit'
 
 # Global UTF-8 byte positions, including an empty range at EOF.
-type Span := { start: int, end: int }
-type PlainToken := { kind: PlainKind, text: str, span: Span }
-type StrLit := { kind: 'StrLit', text: str, span: Span, terminated: bool }
+type Span := (start: int, end: int)
+type PlainToken := (kind: PlainKind, text: str, span: Span)
+type StrLit := (kind: 'StrLit', text: str, span: Span, terminated: bool)
 type Token := PlainToken | StrLit
 
 # input is a source file. pos is a file-relative UTF-8 byte offset.
 # input.span converts [start, end) to global byte positions, including
 # the empty range at EOF. Only file-relative offsets index input.text.
-pub fn newLexer(input) { { input, pos: 0, afterDot: false } }
+pub fn newLexer(input) { (input:, pos: 0, afterDot: false) }
 
 pub fn nextToken(inout lexer) -> Token {
     start := lexer.pos
@@ -40,7 +40,7 @@ pub fn nextToken(inout lexer) -> Token {
             terminated := lexer.scanString!()
             lexer.afterDot = false
             (text, span) := lexer.lexeme(start)
-            return { kind: 'StrLit', text, span, terminated }
+            return (kind: 'StrLit', text:, span:, terminated:)
         }
         () => 'Eof'
         c if c.isNewLine() => {
@@ -67,7 +67,7 @@ pub fn nextToken(inout lexer) -> Token {
         lexer.afterDot = kind == '.'
     }
     (text, span) := lexer.lexeme(start)
-    { kind, text, span }
+    (kind:, text:, span:)
 }
 
 fn lexeme(lexer, start) -> (str, Span) {

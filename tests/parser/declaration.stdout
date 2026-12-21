@@ -1,23 +1,23 @@
-File 0..124
-  Type 0..44 Tree
-    RecordType 13..44
-      Field 15..24 name
-        TypeName 21..24 str
-      Field 26..42 children
-        ListType 36..42
-          TypeName 37..41 Tree
-  PubFn 45..123 add
-    Params 55..83
-      InoutParam 56..69
-        Pattern 62..63 t
-        TypeName 65..69 Tree
-      Param 71..82
-        Pattern 71..76 child
-        TypeName 78..82 Tree
-    TypeName 87..91 unit
-    Body 92..123
-      InoutMethod 98..121 push
-        Select 98..108 children
-          Ident 98..99 t
-        Args 114..121
-          Ident 115..120 child
+File 0..122
+  Type 0..42 Tree
+    TupleType 13..42
+      Field 14..23 name
+        TypeName 20..23 str
+      Field 25..41 children
+        ListType 35..41
+          TypeName 36..40 Tree
+  PubFn 43..121 add
+    Params 53..81
+      InoutParam 54..67
+        Pattern 60..61 t
+        TypeName 63..67 Tree
+      Param 69..80
+        Pattern 69..74 child
+        TypeName 76..80 Tree
+    TypeName 85..89 unit
+    Body 90..121
+      InoutMethod 96..119 push
+        Select 96..106 children
+          Ident 96..97 t
+        Args 112..119
+          Ident 113..118 child

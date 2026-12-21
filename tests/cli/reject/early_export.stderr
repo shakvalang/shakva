@@ -1,0 +1,8 @@
+error: public binding `answer` is not initialized
+  ┌─ early_export.shk:2:15
+  │
+2 │     if true { return }
+  │               ^^^^^^
+3 │     pub answer := 42
+  │         ------ declared here
+

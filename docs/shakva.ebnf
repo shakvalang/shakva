@@ -32,11 +32,13 @@
  *)
 
 shakva_file = [ file_item { ";" file_item } [ ";" ] ] .
-file_item   = const_decl | type_decl | fn_decl | expr .
+file_item   = [ "pub" ] ( const_decl | type_decl | fn_decl ) | "pub" bind | expr .
+module_expr = "mod" "{" shakva_file "}" .
+import_expr = "import" STR_LIT .
 
 const_decl = "const" IDENT ":=" expr .
 type_decl  = "type" IDENT ":=" type_expr .
-fn_decl    = [ "pub" ] "fn" IDENT "(" [ params ] ")" [ "->" type_expr ] body .
+fn_decl    = "fn" IDENT "(" [ params ] ")" [ "->" type_expr ] body .
 params     = param { "," param } [ "," ] .
 param      = ( pat | "inout" IDENT ) [ ":" type_expr ] .
 
@@ -47,12 +49,17 @@ fn_type     = "(" [ param_types ] ")" "->" type_expr .
 param_types = param_type { "," param_type } [ "," ] .
 param_type  = [ "inout" ] type_expr .
 union_type  = type_atom { "|" type_atom } .
-type_atom   = IDENT | STR_LIT | "..." IDENT | paren_type | tuple_type | record_type | list_type .
+type_atom   = qualified_type | STR_LIT | "..." IDENT | paren_type | tuple_type | list_type .
+qualified_type = IDENT { "." IDENT } .
 list_type   = "[" type_expr "]" .
 paren_type  = "(" type_expr ")" .
-tuple_type  = "(" [ type_expr "," [ type_expr { "," type_expr } [ "," ] ] ] ")" .
-record_type = "{" [ type_field { "," type_field } [ "," ] ] "}" .
-type_field  = IDENT ":" type_expr .
+(* A single unlabelled component without a comma groups. Named fields
+ * are always tuple components. A bare final ... opens the shape.
+ * The prefix ... followed by a name spreads a constant list of types. *)
+tuple_type = "(" [ "..." | named_type | type_item "," [ type_items ] ] ")" .
+type_items = "..." | type_item { "," type_item } [ "," [ "..." ] ] .
+type_item  = type_expr | named_type .
+named_type = IDENT ":" type_expr | "fn" IDENT fn_type | type_decl | const_decl .
 
 (* A trailing separator preserves the last expression's value. *)
 exprs = expr { ";" expr } [ ";" ] .
@@ -86,10 +93,10 @@ neg_expr     = "-" neg_expr | power_expr .
 power_expr   = call_expr [ "**" neg_expr ] .
 
 paren_expr = "(" expr ")" .
-tuple_expr = "(" [ expr "," [ expr { "," expr } [ "," ] ] ] ")" .
-list_expr = "[" [ expr { "," expr } [ "," ] ] "]" .
-record_expr = "{" [ field_init { "," field_init } [ "," ] ] "}" .
-field_init  = IDENT [ ":" expr ] .
+tuple_expr = "(" [ field_init | item_init "," [ item_init { "," item_init } [ "," ] ] ] ")" .
+item_init  = expr | field_init .
+field_init = IDENT ":" [ expr ] .
+list_expr  = "[" [ expr { "," expr } [ "," ] ] "]" .
 lit_expr   = INT_LIT
            | FLOAT_LIT
            | STR_LIT
@@ -102,7 +109,8 @@ call_expr = callee call_suffix .
 callee    = paren_expr
           | tuple_expr
           | list_expr
-          | record_expr
+          | module_expr
+          | import_expr
           | lit_expr
           | ref_expr
           | lambda_expr
@@ -119,8 +127,8 @@ callee    = paren_expr
           | throw_expr .
 
 (* A trailing lambda joins the call immediately after paren_args; otherwise it starts a call.
- * Parse .name followed by paren_args as a method call. Use (x.name)() to call
- * a field value. The ! in .name!() marks an inout receiver. *)
+ * Resolve .name(args) against both callable members and free functions.
+ * (x.name)() selects a field. .name!() requires an inout receiver. *)
 call_suffix = { lambda_expr } { postfix { lambda_expr } } .
 postfix     = paren_args | "[" expr "]" | "." INT_LIT | "." IDENT [ [ "!" ] paren_args ] .
 
@@ -129,9 +137,8 @@ arg        = expr | "inout" place | "..." expr .
 
 body = "{" [ exprs ] "}" .
 
-(* At the outermost depth of a header_expr, "{" cannot start a record
- * literal or a lambda, including a trailing lambda. Parentheses lift
- * this restriction. *)
+(* At the outermost depth of a header_expr, "{" cannot start a lambda,
+ * including a trailing lambda. Parentheses lift this restriction. *)
 header_expr = expr .
 
 if_expr     = if_branch { elif_branch } [ else_branch ] .
@@ -141,7 +148,7 @@ else_branch = "else" body .
 
 lambda_expr   = "{" [ lambda_params ] "=>" [ exprs ] "}" .
 lambda_params = lambda_param { "," lambda_param } [ "," ] .
-lambda_param  = pat | "inout" IDENT .
+lambda_param  = param .
 
 match_expr = "match" header_expr "{" match_arms "}" .
 match_arms = match_arm { ";" match_arm } [ ";" ] .
@@ -152,10 +159,11 @@ arm_body   = expr | body .
 (* A bare IDENT tests a visible constant or introduces a binding.
  * (p) groups a pattern. (p,) matches a one-element tuple. *)
 pat        = "_" | IDENT | [ "-" ] INT_LIT | STR_LIT | "true" | "false"
-           | "(" pat ")" | tuple_pat | record_pat .
-tuple_pat  = "(" [ pat "," [ pat { "," pat } [ "," ] ] ] ")" .
-record_pat = "{" [ field_pat { "," field_pat } [ "," ] ] "}" .
-field_pat  = IDENT [ ":" pat ] .
+           | "(" pat ")" | tuple_pat .
+tuple_pat  = "(" [ "..." | field_pat | item_pat "," [ pat_items ] ] ")" .
+pat_items  = "..." | item_pat { "," item_pat } [ "," [ "..." ] ] .
+item_pat   = pat | field_pat .
+field_pat  = IDENT ":" [ pat ] .
 guard = "if" expr .
 
 for_expr      = "for" pat "in" header_expr [ "if" header_expr ] body .

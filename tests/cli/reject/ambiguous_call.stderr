@@ -1,0 +1,6 @@
+error: ambiguous call: use `(x.f)(...)` or `f(x, ...)`
+  ┌─ ambiguous_call.shk:3:1
+  │
+3 │ task.run()
+  │ ^^^^^^^^^^
+

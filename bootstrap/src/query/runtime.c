@@ -163,3 +163,18 @@ static void *element(list xs, int64_t index, size_t width) {
     if (index < 0 || index >= xs.len) fail("list index out of bounds");
     return (char *)xs.storage->data + index * width;
 }
+
+// Captured values have the same process lifetime as stage0 lists.
+static void *snapshot(const void *src, size_t size) {
+    void *result = malloc(size);
+    if (!result) fail("out of memory");
+    return memcpy(result, src, size);
+}
+
+static int64_t checked_mul(int64_t a, int64_t b) {
+    if ((a > 0 && (b > INT64_MAX / a || b < INT64_MIN / a)) ||
+        (a < 0 && ((b > 0 && a < INT64_MIN / b) ||
+                   (b < 0 && a < INT64_MAX / b))))
+        fail("multiplication exceeds the stage0 signed 64-bit limit");
+    return a * b;
+}

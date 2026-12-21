@@ -1,3 +1,7 @@
+driver := import 'driver'
+type Span := driver.Span
+type CheckedNode := driver.CheckedNode
+
 fn printSpan(span: Span) -> unit {
     print(span.start)
     print('..')
@@ -31,4 +35,4 @@ fn dumpChecked(n: CheckedNode, depth: int) -> unit {
     }
 }
 
-dumpChecked(readChecked(), 0)
+dumpChecked(driver.readChecked(), 0)

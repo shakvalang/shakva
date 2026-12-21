@@ -1,0 +1,2 @@
+fn move(p: (x: int, ...)) { p.y }
+move((x: 1, y: 2))

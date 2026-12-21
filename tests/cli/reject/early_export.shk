@@ -1,0 +1,4 @@
+m := mod {
+    if true { return }
+    pub answer := 42
+}

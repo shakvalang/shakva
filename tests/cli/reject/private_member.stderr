@@ -1,0 +1,6 @@
+error: unknown field `hidden`
+  ┌─ private_member.shk:2:11
+  │
+2 │ println(a.hidden)
+  │           ^^^^^^
+

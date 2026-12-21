@@ -1,0 +1,9 @@
+x := 10
+m := mod {
+    pub fn read() { x }
+    x := 20
+}
+println(m.read())
+if even(10) { println(1) }
+fn even(n: int) -> bool { n == 0 or odd(n - 1) }
+fn odd(n: int) -> bool { n != 0 and even(n - 1) }

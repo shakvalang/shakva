@@ -1,0 +1,2 @@
+m := mod { pub const n := 42 }
+m.n += 1

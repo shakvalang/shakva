@@ -1,7 +1,7 @@
 # Keep spellings in the source so the lexer corpus can check the grammar.
 # Keep the original text, including escapes and leading zeros.
 const keywords := [
-    'const', 'type', 'pub', 'fn', 'inout', 'is', 'and', 'or', 'not', 'true', 'false',
+    'const', 'type', 'import', 'mod', 'pub', 'fn', 'inout', 'is', 'and', 'or', 'not', 'true', 'false',
     'if', 'elif', 'else', 'match', 'for', 'in', 'while', 'do', 'loop',
     'break', 'continue', 'return', 'try', 'catch', 'finally', 'throw',
 ]
@@ -14,16 +14,16 @@ const punctuation := [
     '(', ')', '[', ']', '{', '}', ',', ':', ';', '.', '?', '!', '|',
 ]
 
-type Span := { start: int, end: int }
-type Token := { kind: str, text: str, span: Span, terminated: bool }
-type Lexer := { input: str, base: int, pos: int, afterDot: bool }
+pub type Span := (start: int, end: int)
+pub type Token := (kind: str, text: str, span: Span, terminated: bool)
+type Lexer := (input: str, base: int, pos: int, afterDot: bool)
 
 pub fn newLexer(input: str, base: int) -> Lexer {
-    { input, base, pos: 0, afterDot: false }
+    (input:, base:, pos: 0, afterDot: false)
 }
 
 # No scalar has the empty spelling.
-fn peek(lexer: Lexer) -> str {
+pub fn peek(lexer: Lexer) -> str {
     match lexer.input.scalarAt(lexer.pos) {
         () => return ''
         c => return c
@@ -134,5 +134,5 @@ pub fn nextToken(inout lexer: Lexer) -> Token {
         lexer.afterDot = kind == '.'
     }
     text := lexer.input.sliceBytes(start, lexer.pos)
-    { kind, text, span: { start: lexer.base + start, end: lexer.base + lexer.pos }, terminated }
+    (kind:, text:, span: (start: lexer.base + start, end: lexer.base + lexer.pos), terminated:)
 }

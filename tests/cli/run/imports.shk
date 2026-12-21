@@ -1,0 +1,12 @@
+hidden := 99
+a := import '../../modules/counter'
+b := import '../../modules/counter.shk'
+a.count += 2
+c := a
+c.count += 1
+println(a.count)
+println(b.count)
+println(c.count)
+println(b.0)
+d := if true { import '../../modules/bundle' } else { import '../../modules/bundle/mod.shk' }
+println(d.counter.add(3))

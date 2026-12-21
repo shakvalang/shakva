@@ -1,0 +1,9 @@
+fn config(prod: bool) {
+    if prod { mod { pub host := 'prod'; pub port := 443 } }
+    else { mod { pub host := 'dev'; pub debug := true } }
+}
+println(config(false).host)
+match config(true) {
+    (port:, ...) => println(port)
+    _ => println(0)
+}

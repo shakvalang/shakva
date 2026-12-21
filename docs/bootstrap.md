@@ -99,22 +99,33 @@ and control flow, including syntax used only by the
 at 96 nested parses and limits successive operators and suffixes. Recovery
 resumes at a line break or semicolon. Parsing checks syntax only.
 
-The Rust compiler builds a smaller subset. Supply files in one command.
-Declarations are visible throughout the package and top-level expressions
-execute in file order. Use `-o PATH` to keep the executable. Otherwise
-stage0 runs it immediately.
+## Modules and tuples
 
-- Named functions require explicit parameter and result types. They can
-  call one another recursively. Use `return` or a final value expression.
-  Control flow such as `if` and scalar `match` is statement-only in stage0.
-- Stage0 supports only aliases for inline record types, as in
-  `type Point := { x: int, y: int }`. Declare records before embedding
-  them by value. Aliases for the same [record type](semantics.md#tuples-and-records)
-  share one C struct.
-  Stage0 requires an expected type for record and list literals, for
-  example in a function result or argument. It supports
-  one list layer over a named record, `str`, `bool` or `int`. A record may
-  contain a list of itself. Constant tables are lists of string literals.
+The Rust compiler builds each command-line file in its own lexical
+scope and runs them in order. Use `-o PATH` to keep the executable.
+The compiler sources now use explicit relative imports. The Shakva
+parser recognizes the [module syntax](modules.md). Its checker and
+emitter still target the Fibonacci subset below. The Rust stage0
+compiler performs the following checks and emits C for these features.
+
+- Static string-literal imports and local modules, early return, exported
+  bindings, aliases, functions and constants. Constants support scalar
+  literals, integer arithmetic, constant lists, references and lambdas
+  with constant captures.
+- Mixed tuples, nested binding patterns, open types and patterns, structural
+  matching and positional argument spreading. Open parameters specialize
+  at direct calls. Indirect calls project arguments to the declared layout.
+  A direct return of an open parameter keeps the caller's extra fields.
+  Wider `inout` arguments require a direct named call.
+- Named functions with inferred or annotated results, typed lambdas,
+  overloads, lexical captures and checked mutable arguments. Recursive
+  calls require annotated results. Stage0 can infer an omitted parameter
+  from a direct call or a contextual function type. For standalone
+  lambdas without context its initial default is `int`.
+- C11 tagged unions for different exit types and conditional values.
+  Stage0 accepts unguarded structural matches in statement position and
+  the existing guarded scalar matches. It supports a single list layer
+  over a tuple, `str`, `bool` or `int`. Empty lists require a type context.
 - Parameters pass by value unless marked `inout`. A method ending in
   `!` passes a mutable receiver. Overlapping mutable paths are rejected.
 - The bootstrap runtime provides `readStdin()`, integer and string output,

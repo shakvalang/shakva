@@ -1,0 +1,8 @@
+error: `n` is not initialized
+  ┌─ early_reference.shk:2:6
+  │
+2 │ f := read
+  │      ^^^^
+3 │ n := 1
+  │ - initialized here
+

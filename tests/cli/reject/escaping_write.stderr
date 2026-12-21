@@ -1,0 +1,9 @@
+error: mutable capture may escape
+  ┌─ escaping_write.shk:3:8
+  │
+1 │ count := 0
+  │ ----- captured here
+2 │ fn bump() { count += 1 }
+3 │ pub fn inc() { bump() }
+  │        ^^^
+

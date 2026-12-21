@@ -1,0 +1,16 @@
+type Point := (x: int, y: int, ...)
+fn move(p: Point) {
+    p.x += 1
+    p
+}
+fn moveAgain(inout p: Point) { p.y += 1 }
+a := (x: 3, 10, y: 4, color: 'red', 20)
+b := move(a)
+moveAgain(inout b)
+(first, y: height, x:, second, ...) := b
+println(first)
+println(second)
+println(x)
+println(height)
+println(b.color)
+println(a.x)

@@ -7,8 +7,10 @@ use crate::{
 #[derive(Debug, Default)]
 pub struct ShakvaFile {
     pub functions: Vec<Function>,
-    pub records: Vec<Record>,
-    pub constants: Vec<(Token, Vec<Expr>)>,
+    pub aliases: Vec<(Token, TypeName)>,
+    pub constants: Vec<(Token, Expr)>,
+    pub public: Vec<Token>,
+    pub imports: Vec<Token>,
     pub exprs: Vec<Expr>,
 }
 
@@ -18,45 +20,52 @@ pub struct Expr {
     pub span: Span,
 }
 
-/// A stage0 function with explicit parameter and result types.
+/// Named functions and lambdas share parameter and body syntax.
 #[derive(Debug)]
 pub struct Function {
     pub name: Token,
     pub params: Vec<Param>,
-    pub result: TypeName,
+    pub result: Option<TypeName>,
     pub body: Spanned<Body>,
 }
 
-/// A named parameter, optionally passed by mutable reference.
+/// A value parameter can destructure its input. An inout parameter names one place.
 #[derive(Debug)]
 pub struct Param {
-    pub name: Token,
+    pub pattern: Spanned<Pattern>,
     pub inout: bool,
-    pub ty: TypeName,
+    pub ty: Option<TypeName>,
 }
 
-/// A record alias with fields in declaration order.
 #[derive(Debug)]
-pub struct Record {
-    pub name: Token,
-    pub fields: Vec<(Token, TypeName)>,
+pub enum TypeName {
+    Name(Token, Vec<Token>),
+    List(Box<TypeName>),
+    Union(Vec<TypeName>),
+    Tuple(Vec<(Token, Member)>, bool),
+    Function(Vec<(bool, TypeName)>, Box<TypeName>),
 }
 
-/// A simple type name or a single list layer around that name.
 #[derive(Debug)]
-pub struct TypeName {
-    pub name: Token,
-    pub list: bool,
+pub enum Member {
+    Field(TypeName),
+    Function(TypeName),
+    Alias(TypeName),
+    Constant(Expr),
 }
 
 #[derive(Debug)]
 pub enum ExprKind {
     Bool(bool),
-    Record(Vec<(Token, Expr)>),
+    Tuple(Vec<(Token, Expr)>),
+    Module(Box<ShakvaFile>),
+    Import,
+
     List(Vec<Expr>),
     Field(Box<Expr>, Token),
     Index(Box<Expr>, Box<Expr>),
     InOut(Box<Expr>),
+    Spread(Box<Expr>),
     Bind {
         pat: Spanned<Pattern>,
         init: Box<Expr>,
@@ -75,7 +84,7 @@ pub enum ExprKind {
         op: Spanned<PrefixOp>,
         rhs: Box<Expr>,
     },
-    /// A method call with an implicit receiver.
+    /// A dotted call. Resolution selects a callable member or a free function.
     MethodCall {
         receiver: Box<Expr>,
         args: Vec<Expr>,
@@ -95,10 +104,7 @@ pub enum ExprKind {
         elif_branches: Vec<Spanned<ElifBranch>>,
         else_branch: Option<Spanned<ElseBranch>>,
     },
-    Lambda {
-        params: Vec<Spanned<Symbol>>,
-        body: Spanned<Body>,
-    },
+    Lambda(Box<Function>),
     Match {
         scrutinee: Box<Expr>,
         arms: Vec<Spanned<MatchArm>>,
@@ -175,6 +181,7 @@ pub struct MatchArm {
 pub enum Pattern {
     /// Matches the single value of type `unit`.
     Unit,
+    Tuple(Vec<(Token, Spanned<Pattern>)>, bool),
     /// Matches any value without binding a name.
     Wildcard,
     Ident(Symbol),
@@ -269,4 +276,23 @@ pub enum CompareOp {
 pub enum AssignOp {
     Set,
     Add,
+}
+
+impl Pattern {
+    pub(crate) fn names(&self, span: Span, names: &mut Vec<Token>) {
+        match self {
+            Self::Ident(sym) => names.push(Token {
+                kind: super::TokenKind::Ident,
+                sym: *sym,
+                span,
+                line_break_before: false,
+            }),
+            Self::Tuple(fields, _) => {
+                for (_, p) in fields {
+                    p.value.names(p.span, names);
+                }
+            }
+            _ => {}
+        }
+    }
 }

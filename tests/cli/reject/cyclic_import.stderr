@@ -1,0 +1,6 @@
+error: cyclic import of `./cyclic_import`
+  ┌─ cyclic_import.shk:1:12
+  │
+1 │ if false { import './cyclic_import' }
+  │            ^^^^^^^^^^^^^^^^^^^^^^^^
+

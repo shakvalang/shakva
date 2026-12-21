@@ -1,0 +1,8 @@
+error: constant is not visible before its initializer
+  ┌─ const_forward.shk:1:9
+  │
+1 │ println(version)
+  │         ^^^^^^^
+2 │ const version := 1
+  │       ------- declared here
+

@@ -1,19 +1,27 @@
 use std::fmt::Write;
 use unicode_ident::{is_xid_continue, is_xid_start};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub(super) enum Type {
     Unit,
     Int,
     Bool,
     Str,
     Scalar,
+    Function(usize),
+    Overload(usize),
+    Union(usize),
+    // Physical layout and visible interface at a specialized direct call.
+    View(usize, usize),
+    // A closure compiled before its callers knows only the interface and
+    // the argument whose extra fields must accompany an inferred return.
+    Row(usize, usize),
     Record(usize),
     List(Element),
 }
 
 // Stage0 supports a single list layer. Records can in turn contain lists.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub(super) enum Element {
     Int,
     Bool,
@@ -38,12 +46,16 @@ impl Type {
             Self::Unit | Self::Bool => "int".into(),
             Self::Int => "int64_t".into(),
             Self::Str | Self::Scalar => "shk_str".into(),
-            Self::Record(i) => format!("R{i}"),
+            Self::Union(i) => format!("U{i}"),
+            Self::Overload(i) => format!("O{i}"),
+            Self::Function(i) => format!("F{i}"),
+            Self::Record(i) | Self::View(i, _) | Self::Row(i, _) => format!("R{i}"),
             Self::List(_) => "list".into(),
         }
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Value {
     pub ty: Type,
     pub code: String,
@@ -61,7 +73,9 @@ pub(super) fn literal(text: &str) -> String {
 
 #[derive(Default)]
 pub(super) struct Generator {
-    source: String,
+    pub source: String,
+    pub definitions: String,
+    pub functions: String,
     next: usize,
     pub unicode: bool,
 }
@@ -88,6 +102,8 @@ impl Generator {
             ranges(&mut source, "xid_continue", is_xid_continue);
             ranges(&mut source, "white_space", char::is_whitespace);
         }
+        source.push_str(&self.definitions);
+        source.push_str(&self.functions);
         source.push_str(&self.source);
         source
     }

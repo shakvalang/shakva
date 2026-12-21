@@ -1,0 +1,2 @@
+fn square(x: int) { x * x }
+square = { x => x }

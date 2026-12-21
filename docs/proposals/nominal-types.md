@@ -9,6 +9,10 @@ In this proposal, `nominal A := T` is provisional notation for a distinct
 type. The declaration syntax remains open. In Shakva, `type A := T` always
 introduces a transparent alias.
 
+This sketch predates the [tuple syntax](../semantics.md#tuples-and-records).
+Its braced constructors and patterns remain provisional. The active
+grammar uses parentheses for structural values and patterns.
+
 ## Identity and operations
 
 Two values can share a representation while serving different purposes.

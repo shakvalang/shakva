@@ -1,3 +1,8 @@
+lex := import 'lex'
+checker := import 'check'
+type CheckedNode := checker.CheckedNode
+type CheckNote := checker.CheckNote
+
 # C treats a leading zero as octal. Keep one digit for zero itself.
 fn decimal(text: str) -> str {
     start := 0
@@ -30,7 +35,7 @@ fn fitsInt64(digits: str) -> bool {
 # Check the entire file before writing even the C headers to stdout.
 fn checkLiterals(n: CheckedNode, inout errors: [CheckNote]) -> unit {
     if n.kind == 'IntLit' and not fitsInt64(decimal(n.text)) {
-        errors.push!({ span: n.span, message: 'integer literal exceeds the signed 64-bit limit of the C backend' })
+        errors.push!((span: n.span, message: 'integer literal exceeds the signed 64-bit limit of the C backend'))
     }
     i := 0
     while i < n.children.len() {
@@ -69,14 +74,14 @@ fn emitRuntime() -> unit {
 }
 
 fn emitString(text: str) -> unit {
-    input := newLexer(text, 0)
+    input := lex.newLexer(text, 0)
     input.pos = 1
     print('SHK_STR(u8"')
     while input.pos < text.byteLen() - 1 {
-        c := input.peek()
+        c := lex.peek(input)
         input.pos += c.byteLen()
         if c == '\\' {
-            escape := input.peek()
+            escape := lex.peek(input)
             input.pos += 1
             # A following octal digit must not become part of the escape.
             if escape == '0' { print('\\000') }
@@ -110,7 +115,7 @@ fn emitTemp(id: int) -> unit {
     print(id)
 }
 
-type Emitter := { next: int, depth: int }
+type Emitter := (next: int, depth: int)
 
 fn indent(g: Emitter) -> unit {
     i := 0
@@ -237,7 +242,7 @@ fn emitBlock(inout g: Emitter, n: CheckedNode) -> unit {
     }
 }
 
-fn newEmitter() -> Emitter { { next: 0, depth: 1 } }
+fn newEmitter() -> Emitter { (next: 0, depth: 1) }
 fn noErrors() -> [CheckNote] { [] }
 
 # Write a complete C11 translation of a successfully checked File to stdout.
