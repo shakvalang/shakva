@@ -1,0 +1,6 @@
+error: `+=` requires an integer binding
+  ┌─ string_add_assign.shk:2:1
+  │
+2 │ s += 1
+  │ ^
+

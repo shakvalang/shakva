@@ -1,0 +1,6 @@
+error: expected a method call with no arguments
+  ┌─ byte_len_argument.shk:1:21
+  │
+1 │ println('a'.byteLen(1))
+  │                     ^
+

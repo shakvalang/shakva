@@ -1,0 +1,6 @@
+println('я🙂'.byteLen())
+println(''.byteLen())
+println('abc'.
+    byteLen())
+println('a\0b'.byteLen())
+println('\'\\\n\r\t\0'.byteLen())

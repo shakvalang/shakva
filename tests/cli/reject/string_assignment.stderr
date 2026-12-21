@@ -1,0 +1,8 @@
+error: assignment changes the type of the binding
+  ┌─ string_assignment.shk:2:5
+  │
+1 │ s := 'a'
+  │ - declared here
+2 │ s = 1
+  │     ^
+

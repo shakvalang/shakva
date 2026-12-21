@@ -35,6 +35,11 @@ pub enum ExprKind {
         op: Spanned<PrefixOp>,
         rhs: Box<Expr>,
     },
+    /// A zero-argument method call on a value.
+    MethodCall {
+        receiver: Box<Expr>,
+        name: Spanned<Symbol>,
+    },
     Paren {
         inner: Box<Expr>,
     },
@@ -145,6 +150,7 @@ pub struct CatchBlock {
 #[derive(Debug)]
 pub struct LitConstData {
     pub kind: LitConstKind,
+    /// Decoded value for strings, original spelling for numbers.
     pub sym: Symbol,
 }
 
