@@ -14,15 +14,22 @@ directory and runs it. The program prints `55` followed by a newline.
 Only run trusted inputs.
 
 Stage0 implements the [Fibonacci subset](docs/bootstrap.md#stage0-scope-for-fibonacci)
-of [Shakva](docs/semantics.md). It also supports [string literals](docs/semantics.md#strings)
-and `byteLen()` for the [lexer milestone](docs/bootstrap.md#stage0-scope-for-the-lexer).
+of [Shakva](docs/semantics.md). It also supports [string literals](docs/semantics.md#strings),
+`byteLen()` and `scalarAt(pos)` for the [lexer milestone](docs/bootstrap.md#stage0-scope-for-the-lexer).
 
 ```shakva
 text := 'я🙂'
 println(text.byteLen())  # 6 UTF-8 bytes
 ```
 
-Bindings hold integers or strings and keep their type on reassignment.
+The [cursor example](tests/cli/run/scalar_cursor.shk) uses `loop` and
+`break` to walk a string. At a UTF-8 byte boundary, `scalarAt(pos)` yields
+one scalar as a string or `()` at the end. An invalid offset stops the
+program with a runtime error. Stage0 supports a two-arm `match` statement
+on this result, with `()` first and a name or `_` second.
+
+Bindings hold integers, strings or `str | unit` results from `scalarAt`.
+They keep their type on reassignment.
 Comparisons are limited to a single integer `<` in a `while` condition.
 Assignments and calls to `print` and `println` are standalone statements.
 Both output functions take one integer argument.

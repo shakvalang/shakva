@@ -14,3 +14,23 @@ static int64_t checked_add(int64_t a, int64_t b) {
     }
     return a + b;
 }
+
+static int is_continuation(unsigned char byte) {
+    return (byte & 0xc0) == 0x80;
+}
+
+static shk_str scalar_at(shk_str text, int64_t pos) {
+    // All strings are valid UTF-8. Only unit has a null data pointer.
+    if (pos == text.len) {
+        return (shk_str){NULL, 0};
+    }
+    if (pos < 0 || pos > text.len || is_continuation(text.data[pos])) {
+        fputs("error: scalarAt requires a byte offset on a UTF-8 boundary within the string\n", stderr);
+        exit(EXIT_FAILURE);
+    }
+    int64_t end = pos + 1;
+    while (end < text.len && is_continuation(text.data[end])) {
+        ++end;
+    }
+    return (shk_str){text.data + pos, end - pos};
+}

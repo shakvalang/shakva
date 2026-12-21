@@ -89,6 +89,7 @@ impl<'a> Lexer<'a> {
                 self.rest.bytes().take_while(u8::is_ascii_digit).count(),
             ),
             Some(':') if self.rest.starts_with(":=") => (Bind, 2),
+            Some('=') if self.rest.starts_with("=>") => (FArrow, 2),
             Some('+') if self.rest.starts_with("+=") => (PlusEq, 2),
             Some(c) => (
                 match c {

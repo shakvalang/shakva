@@ -1,0 +1,1 @@
+error: scalarAt requires a byte offset on a UTF-8 boundary within the string

@@ -35,9 +35,10 @@ pub enum ExprKind {
         op: Spanned<PrefixOp>,
         rhs: Box<Expr>,
     },
-    /// A zero-argument method call on a value.
+    /// A method call with an implicit receiver.
     MethodCall {
         receiver: Box<Expr>,
+        args: Vec<Expr>,
         name: Spanned<Symbol>,
     },
     Paren {
@@ -132,6 +133,8 @@ pub struct MatchArm {
 
 #[derive(Debug)]
 pub enum Pattern {
+    /// Matches the single value of type `unit`.
+    Unit,
     /// Matches any value without binding a name.
     Wildcard,
     Ident(Symbol),

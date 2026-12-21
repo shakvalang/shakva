@@ -1,0 +1,6 @@
+error: expected an integer, found a string
+  ┌─ scalar_offset.shk:1:19
+  │
+1 │ _ := 'a'.scalarAt('0')
+  │                   ^^^
+
