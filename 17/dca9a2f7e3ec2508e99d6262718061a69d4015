@@ -1,0 +1,79 @@
+tests/README.md
+  s_8b9e83b59062d3::t_f317d40e93295c 64-81
+shkc/check.shk
+  s_8b9e83b59062d3::t_270a7ebf2b85a9 1-43,52-54,56-81,94-135,137-138,140-204
+  s_8b9e83b59062d3::t_50663dfb436836 44-51,55,82-93,136,139
+tests/checker/out_of_scope.stderr
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1
+tests/checker/duplicate_binding.stderr
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1-2
+tests/checker/string_assignment.stderr
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1-2
+tests/checker/unsupported.stderr
+  s_8b9e83b59062d3::t_5026929f296274 1
+README.md
+  s_8b9e83b59062d3::t_f317d40e93295c 5,27-40
+  s_8b9e83b59062d3::t_b13c50cffab457 41
+shkc/check_main.shk
+  s_8b9e83b59062d3::t_270a7ebf2b85a9 1-78
+tests/checker/parse_error.stderr
+  s_8b9e83b59062d3::t_5026929f296274 1
+docs/bootstrap.md
+  s_8b9e83b59062d3::t_f317d40e93295c 17-24,99,124-139
+tests/checker/unicode.stderr
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1-2
+docs/adr/0008-checked-tree.md
+  s_8b9e83b59062d3::t_f317d40e93295c 1-29
+tests/checker/string_add_assign.stderr
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1
+tests/checker/fibonacci.stdout
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1-34
+docs/adr/README.md
+  s_8b9e83b59062d3::t_f317d40e93295c 12
+tests/checker/invalid_condition_operand.stderr
+  s_8b9e83b59062d3::t_2d1dbc8dc4ab31 1
+tests/checker/inner_assignment.shk
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1-6
+tests/checker/unknown_name.stderr
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1
+tests/checker/missing_comparison.stderr
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1
+tests/checker/unicode.shk
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1
+tests/checker/invalid_condition_operand.shk
+  s_8b9e83b59062d3::t_2d1dbc8dc4ab31 1
+tests/checker/inner_assignment.stdout
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1-16
+tests/checker/parse_error.shk
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1-2
+tests/checker/shadow_println.stderr
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1
+tests/checker/unsupported.shk
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1
+tests/run.py
+  s_8b9e83b59062d3::t_de75a13acc23ef 38-39,45,75,77-78,80-88,90-91,93,95,97-98,117,123-127,149
+tests/checker/literal_pattern.shk
+  s_8b9e83b59062d3::t_2d1dbc8dc4ab31 1
+tests/checker/literal_pattern.stderr
+  s_8b9e83b59062d3::t_2d1dbc8dc4ab31 1
+tests/checker/shadowing.stdout
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1-24
+tests/checker/string_add.stderr
+  s_8b9e83b59062d3::t_3f930bce6c4fd3 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "17dca9a2f7e3ec2508e99d6262718061a69d4015",
+  "prompts": {},
+  "sessions": {
+    "s_8b9e83b59062d3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a299cb-880d-7783-a135-686196654ec6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
