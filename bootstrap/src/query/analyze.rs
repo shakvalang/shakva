@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 pub(crate) enum Statement {
     Bind(usize, Integer),
+    Discard(Integer),
     Assign(usize, Integer),
     Print(Output, Integer),
     While(Integer, Integer, Vec<Statement>),
@@ -106,11 +107,18 @@ impl Analyzer<'_> {
 
     fn statement(&mut self, expr: &Expr) -> Result<Statement, Diag> {
         match &expr.kind {
-            ExprKind::Bind { name, init } => {
-                let text = self.syms.spelling(name.value);
+            ExprKind::Bind { pat, init } => {
+                let name = match pat.value {
+                    Pattern::Wildcard => return Ok(Statement::Discard(self.integer(init)?)),
+                    Pattern::Ident(name) => name,
+                    Pattern::LitConst { .. } => {
+                        return Err(Diag::error(pat.span, "stage0 requires a name or wildcard"));
+                    }
+                };
+                let text = self.syms.spelling(name);
                 if core(&text).is_some() {
                     return Err(Diag::error(
-                        name.span,
+                        pat.span,
                         format!("cannot shadow `std.core.{text}`"),
                     ));
                 }
@@ -120,17 +128,17 @@ impl Analyzer<'_> {
                     .scopes
                     .last_mut()
                     .expect("statements belong to a block");
-                if let Some(previous) = scope.get(&name.value) {
-                    return Err(Diag::error(name.span, "duplicate binding in this scope")
+                if let Some(previous) = scope.get(&name) {
+                    return Err(Diag::error(pat.span, "duplicate binding in this scope")
                         .label(previous.declaration, "first declared here"));
                 }
                 let id = self.next_id;
                 self.next_id += 1;
                 scope.insert(
-                    name.value,
+                    name,
                     Binding {
                         id,
-                        declaration: name.span,
+                        declaration: pat.span,
                     },
                 );
                 Ok(Statement::Bind(id, value))

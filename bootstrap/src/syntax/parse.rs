@@ -73,11 +73,13 @@ impl Parser<'_> {
                 span: through(start, close.span),
             });
         }
-        let ident = self.require(Ident, "expected a binding, assignment, call or `while`")?;
-        let name = Spanned {
-            value: ident.sym,
-            span: ident.span,
-        };
+        if !matches!(self.current.kind, Ident | Wildcard) {
+            return Err(Diag::error(
+                start,
+                "expected a binding, assignment, call or `while`",
+            ));
+        }
+        let head = self.bump();
         if self.current.line_break_before {
             return Err(Diag::error(
                 self.current.span,
@@ -85,6 +87,9 @@ impl Parser<'_> {
             ));
         }
         let op = self.bump();
+        if head.kind == Wildcard && op.kind != Bind {
+            return Err(Diag::error(op.span, "expected `:=` after wildcard `_`"));
+        }
         if op.kind == LParen {
             let arg = self.expr(0, depth)?;
             if self.current.kind == Comma {
@@ -92,8 +97,8 @@ impl Parser<'_> {
             }
             let close = self.require(RParen, "expected `)` after one argument")?;
             let callee = Box::new(Expr {
-                kind: ExprKind::Ref(ident.sym),
-                span: ident.span,
+                kind: ExprKind::Ref(head.sym),
+                span: head.span,
             });
             return Ok(Expr {
                 kind: ExprKind::Call {
@@ -109,10 +114,21 @@ impl Parser<'_> {
         let rhs = Box::new(self.expr(0, depth)?);
         let end = rhs.span;
         let kind = if op.kind == Bind {
-            ExprKind::Bind { name, init: rhs }
+            let pat = Spanned {
+                value: if head.kind == Wildcard {
+                    Pattern::Wildcard
+                } else {
+                    Pattern::Ident(head.sym)
+                },
+                span: head.span,
+            };
+            ExprKind::Bind { pat, init: rhs }
         } else {
             ExprKind::Assign {
-                name,
+                name: Spanned {
+                    value: head.sym,
+                    span: head.span,
+                },
                 op: if op.kind == Rebind {
                     AssignOp::Set
                 } else {
@@ -138,6 +154,7 @@ impl Parser<'_> {
         let mut span = token.span;
         let kind = match token.kind {
             Ident => ExprKind::Ref(token.sym),
+            Wildcard => return Err(Diag::error(span, "wildcard `_` cannot be used as a value")),
             Literal(kind) => ExprKind::LitConst(LitConstData {
                 kind,
                 sym: token.sym,

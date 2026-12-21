@@ -40,6 +40,7 @@ impl<'a> Lexer<'a> {
                     .find(|c: char| c != '_' && !c.is_alphanumeric())
                     .unwrap_or(self.rest.len());
                 let kind = match &self.rest[..len] {
+                    "_" => Wildcard,
                     "while" => WhileKw,
                     "if" => IfKw,
                     "else" => ElseKw,

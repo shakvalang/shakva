@@ -18,7 +18,7 @@ pub struct Expr {
 #[derive(Debug)]
 pub enum ExprKind {
     Bind {
-        name: Spanned<Symbol>,
+        pat: Spanned<Pattern>,
         init: Box<Expr>,
     },
     Assign {
@@ -127,6 +127,8 @@ pub struct MatchArm {
 
 #[derive(Debug)]
 pub enum Pattern {
+    /// Matches any value without binding a name.
+    Wildcard,
     Ident(Symbol),
     LitConst {
         op: Option<Spanned<PrefixOp>>,
