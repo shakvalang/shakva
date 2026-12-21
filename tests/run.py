@@ -12,12 +12,14 @@ import tempfile
 
 TESTS = Path(__file__).resolve().parent
 DEFAULT_COMPILER = TESTS.parent / "target/debug/shkc"
+PARSER = ["shkc/lex.shk", "shkc/parse.shk"]
+CHECKER = [*PARSER, "shkc/check.shk", "shkc/driver.shk"]
 
 
-def run(compiler, source, *, stdin=False):
+def run(command, source, *, stdin=False):
     # shkc starts cc and the compiled program. Stop the whole group on timeout.
     with subprocess.Popen(
-        [compiler] if stdin else [compiler, source.name],
+        command,
         stdin=subprocess.PIPE if stdin else None,
         cwd=source.parent,
         stdout=subprocess.PIPE,
@@ -35,14 +37,14 @@ def run(compiler, source, *, stdin=False):
         return process.returncode, stdout, stderr
 
 
-def check(compiler, source, *, expectations=None):
+def check(command, source, *, expectations=None, stdin=False):
     expected = expectations / source.name if expectations else source
     stdout = expected.with_suffix(".stdout")
     stderr = expected.with_suffix(".stderr")
     if not stdout.is_file() and not stderr.is_file():
         return ["missing .stdout or .stderr expectation"]
 
-    code, out, err = run(compiler, source, stdin=expectations is not None)
+    code, out, err = run(command, source, stdin=stdin)
 
     errors = []
     expected_code = 1 if stderr.is_file() else 0
@@ -77,20 +79,19 @@ def frontend(compiler, phase, selected=None):
     expectations = TESTS / phase
     inputs = sorted(expectations.glob("*.shk"))
     inputs.append(root / "examples/fibonacci.shk")
-    sources = ["shkc/lex.shk", "shkc/parse.shk"]
     if phase == "checker":
-        sources.extend(["shkc/check.shk", "shkc/check_main.shk"])
+        sources = [*CHECKER, "shkc/check_main.shk"]
         inputs.append(TESTS / "cli/run/shadowing.shk")
         for case in ("unknown_name", "out_of_scope", "string_add", "missing_comparison",
                      "duplicate_binding", "string_assignment", "string_add_assign", "shadow_println"):
             inputs.append(TESTS / "cli/reject" / f"{case}.shk")
     else:
-        sources.append("shkc/main.shk")
+        sources = [*PARSER, "shkc/main.shk"]
     with tempfile.TemporaryDirectory() as directory:
         exe = Path(directory) / phase
         subprocess.run([compiler, *sources, "-o", exe], cwd=root, check=True, timeout=30)
         for source in selected or inputs:
-            errors = check(exe, source, expectations=expectations)
+            errors = check([exe], source, expectations=expectations, stdin=True)
             if errors:
                 print(f"FAIL {phase} {source}", *errors, sep="\n")
                 return False
@@ -99,7 +100,7 @@ def frontend(compiler, phase, selected=None):
             return True
         # A self-parse must reach the last declaration, including its body.
         for source in sorted(root.glob("shkc/**/*.shk")):
-            code, out, err = run(exe, source, stdin=True)
+            code, out, err = run([exe], source, stdin=True)
             data = source.read_bytes()
             header = f"File 0..{len(data)}\n".encode()
             items = re.findall(rb"^  \w+ \d+\.\.(\d+)", out, re.MULTILINE)
@@ -111,10 +112,65 @@ def frontend(compiler, phase, selected=None):
     return True
 
 
+def emitter_inputs():
+    yield TESTS.parent / "examples/fibonacci.shk"
+    yield from sorted((TESTS / "emitter").glob("*.shk"))
+    for case in ("add_assign", "assignment", "comments", "leading_zeros", "max_int",
+                 "mixed_newlines", "print", "shadowing", "unicode_identifier",
+                 "while_condition", "wildcard"):
+        yield TESTS / "cli/run" / f"{case}.shk"
+    for case in ("addition_overflow", "add_assign_overflow", "wildcard_overflow"):
+        yield TESTS / "cli/runtime" / f"{case}.shk"
+    for case in ("duplicate_binding", "unknown_name", "literal_overflow"):
+        yield TESTS / "cli/reject" / f"{case}.shk"
+    yield TESTS / "checker/parse_error.shk"
+
+
+def check_emitted(emitter, source):
+    expectations = TESTS / "emitter"
+    if source.parent in (TESTS / "cli/reject", TESTS / "checker"):
+        # A failed translation must leave stdout empty, even for a late error.
+        if not (expectations / source.with_suffix(".stderr").name).is_file():
+            expectations = TESTS / "checker"
+        return check([emitter], source, expectations=expectations, stdin=True)
+
+    code, out, err = run([emitter], source, stdin=True)
+    if code or err:
+        return [f"emitter exited with {code}", err.decode(errors="replace")]
+
+    program = emitter.parent / "program"
+    build = subprocess.run(["cc", "-std=c11", "-pedantic-errors", "-x", "c", "-", "-o", program],
+                           input=out, capture_output=True, timeout=10)
+    if build.returncode:
+        return ["cc failed", build.stderr.decode(errors="replace")]
+    if source.parent == TESTS / "cli/runtime":
+        return check([program], source, expectations=expectations)
+    return check([program], source)
+
+
+def emitter_suite(compiler, selected=None):
+    with tempfile.TemporaryDirectory() as directory:
+        emitter = Path(directory) / "emit"
+        subprocess.run([compiler, *CHECKER, "shkc/emit.shk", "shkc/emit_main.shk", "-o", emitter],
+                       cwd=TESTS.parent, check=True, timeout=30)
+        for source in selected or emitter_inputs():
+            try:
+                errors = check_emitted(emitter, source.resolve())
+            except (OSError, subprocess.TimeoutExpired) as error:
+                errors = [str(error)]
+            if errors:
+                print(f"FAIL emitter {source}", *errors, sep="\n")
+                return False
+            print(f"PASS emitter {source}")
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compiler", type=Path, default=DEFAULT_COMPILER)
-    parser.add_argument("--checker", action="store_true", help="run only the Shakva checker")
+    phases = parser.add_mutually_exclusive_group()
+    phases.add_argument("--checker", action="store_true", help="run only the Shakva checker")
+    phases.add_argument("--emit-c", action="store_true", help="test the Shakva C generator with cc")
     parser.add_argument("files", nargs="*", type=Path, help="individual .shk cases")
     args = parser.parse_args()
     compiler = args.compiler.resolve()
@@ -122,6 +178,8 @@ def main():
         parser.error(f"{compiler} not found. Run cargo build or pass --compiler")
     if args.checker:
         return int(not frontend(compiler, "checker", args.files))
+    if args.emit_c or (args.files and all(p.resolve().parent == TESTS / "emitter" for p in args.files)):
+        return int(not emitter_suite(compiler, args.files))
     for phase in ("parser", "checker"):
         if args.files and all(path.resolve().parent == TESTS / phase for path in args.files):
             return int(not frontend(compiler, phase, args.files))
@@ -134,7 +192,7 @@ def main():
         if source.suffix != ".shk" or not source.is_file():
             parser.error(f"expected a .shk file, got {source}")
         try:
-            errors = check(compiler, source)
+            errors = check([compiler, source.name], source)
         except (OSError, subprocess.TimeoutExpired) as error:
             errors = [str(error)]
         if errors:
@@ -147,6 +205,8 @@ def main():
         from check_lexer import check_lexer
         check_lexer(compiler)
         if not frontend(compiler, "parser") or not frontend(compiler, "checker"):
+            return 1
+        if not emitter_suite(compiler):
             return 1
     return int(failed > 0)
 

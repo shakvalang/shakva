@@ -1,0 +1,5 @@
+text := 'я🙂'
+copy := text
+text = ' "??/" \'\\\t\07'
+print(copy)
+println(text)

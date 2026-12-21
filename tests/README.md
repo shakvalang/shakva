@@ -79,3 +79,22 @@ Errors and notes also use half-open byte ranges. Checker-only cases
 have their own `.shk` files here. For a shared input, list its original
 path in `frontend` in [run.py](run.py) and use the same stem for the
 checker expectation.
+
+## C generation
+
+The default suite builds the [Shakva generator](../shkc/emit_main.shk)
+once. For each accepted input it feeds the generated C to
+`cc -std=c11 -pedantic-errors`, runs the executable and compares the
+exit code and both output streams. Rejected inputs must produce a
+diagnostic and no C. Run the entire pass or select individual cases with
+
+```sh
+python3 tests/run.py --emit-c
+python3 tests/run.py --emit-c examples/fibonacci.shk tests/cli/run/shadowing.shk
+```
+
+Add programs with their expected output under [emitter/](emitter/).
+To reuse a CLI case, add its path in `emitter_inputs` in [run.py](run.py).
+Successful programs share the original output file. Keep backend-specific
+diagnostics in `emitter/` and reuse [checker/](checker/) diagnostics for
+parse and type errors.

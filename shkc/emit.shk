@@ -1,0 +1,257 @@
+# C treats a leading zero as octal. Keep one digit for zero itself.
+fn decimal(text: str) -> str {
+    start := 0
+    while start + 1 < text.byteLen() and text.startsWithAt('0', start) {
+        start += 1
+    }
+    text.sliceBytes(start, text.byteLen())
+}
+
+fn digitValue(digit: str) -> int {
+    i := 0
+    while not '0123456789'.startsWithAt(digit, i) { i += 1 }
+    i
+}
+
+fn fitsInt64(digits: str) -> bool {
+    # Compare decimal digits without overflowing the compiler's own int.
+    limit := '9223372036854775807'
+    if digits.byteLen() != limit.byteLen() { return digits.byteLen() < limit.byteLen() }
+    i := 0
+    while i < limit.byteLen() {
+        a := digits.sliceBytes(i, i + 1)
+        b := limit.sliceBytes(i, i + 1)
+        if a != b { return digitValue(a) < digitValue(b) }
+        i += 1
+    }
+    true
+}
+
+# Check the entire file before writing even the C headers to stdout.
+fn checkLiterals(n: CheckedNode, inout errors: [CheckNote]) -> unit {
+    if n.kind == 'IntLit' and not fitsInt64(decimal(n.text)) {
+        errors.push!({ span: n.span, message: 'integer literal exceeds the signed 64-bit limit of the C backend' })
+    }
+    i := 0
+    while i < n.children.len() {
+        checkLiterals(n.children[i], inout errors)
+        i += 1
+    }
+}
+
+fn emitRuntime() -> unit {
+    println('#include <inttypes.h>')
+    println('#include <stdbool.h>')
+    println('#include <stdio.h>')
+    println('#include <stdlib.h>')
+    println('')
+    println('typedef struct { const char *data; size_t len; } ShkStr;')
+    println('#define SHK_STR(s) ((ShkStr){(s), sizeof(s) - 1})')
+    println('')
+    println('static inline int64_t shk_add(int64_t a, int64_t b) {')
+    println('    if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b)) {')
+    println('        fputs("error: addition exceeds the signed 64-bit limit of the C backend\\n", stderr);')
+    println('        exit(1);')
+    println('    }')
+    println('    return a + b;')
+    println('}')
+    println('')
+    println('static inline int shk_print_int(int64_t n) {')
+    println('    printf("%" PRId64, n);')
+    println('    return 0;')
+    println('}')
+    println('')
+    println('static inline int shk_print_str(ShkStr s) {')
+    println('    fwrite(s.data, 1, s.len, stdout);')
+    println('    return 0;')
+    println('}')
+    println('')
+}
+
+fn emitString(text: str) -> unit {
+    input := newLexer(text, 0)
+    input.pos = 1
+    print('SHK_STR(u8"')
+    while input.pos < text.byteLen() - 1 {
+        c := input.peek()
+        input.pos += c.byteLen()
+        if c == '\\' {
+            escape := input.peek()
+            input.pos += 1
+            # A following octal digit must not become part of the escape.
+            if escape == '0' { print('\\000') }
+            else {
+                print('\\')
+                print(escape)
+            }
+        } elif c == '\0' { print('\\000') }
+        elif c == '"' { print('\\"') }
+        elif c == '?' { print('\\?') } # Prevent C11 trigraphs.
+        else { print(c) }
+    }
+    print('")')
+}
+
+fn cType(ty: str) -> str {
+    if ty == 'int' { return 'int64_t' }
+    if ty == 'str' { return 'ShkStr' }
+    if ty == 'bool' { return 'bool' }
+    # Output calls return zero to represent the single unit value.
+    'int'
+}
+
+fn emitLocal(n: CheckedNode) -> unit {
+    print('v')
+    print(n.declaration.start)
+}
+
+fn emitTemp(id: int) -> unit {
+    print('t')
+    print(id)
+}
+
+type Emitter = { next: int, depth: int }
+
+fn indent(g: Emitter) -> unit {
+    i := 0
+    while i < g.depth {
+        print('    ')
+        i += 1
+    }
+}
+
+fn beginTemp(inout g: Emitter, ty: str) -> int {
+    id := g.next
+    g.next += 1
+    g.indent()
+    print(cType(ty))
+    print(' ')
+    emitTemp(id)
+    print(' = ')
+    id
+}
+
+# Each operand gets its own full C expression, in Shakva evaluation order.
+fn emitValue(inout g: Emitter, n: CheckedNode) -> int {
+    if n.kind == 'Paren' { return g.emitValue!(n.children[0]) }
+    if n.kind == 'Infix' or n.kind == 'Compare' {
+        left := g.emitValue!(n.children[0])
+        right := g.emitValue!(n.children[1])
+        id := g.beginTemp!(n.ty)
+        if n.text == '+' {
+            print('shk_add(')
+            emitTemp(left)
+            print(', ')
+            emitTemp(right)
+            println(');')
+        } else {
+            emitTemp(left)
+            print(' < ')
+            emitTemp(right)
+            println(';')
+        }
+        return id
+    }
+    if n.kind == 'Call' {
+        arg := g.emitValue!(n.children[0])
+        id := g.beginTemp!(n.ty)
+        print('shk_print_')
+        print(n.children[0].ty)
+        print('(')
+        emitTemp(arg)
+        println(');')
+        if n.text == 'println' {
+            g.indent()
+            println('putchar(\'\\n\');')
+        }
+        return id
+    }
+
+    id := g.beginTemp!(n.ty)
+    if n.kind == 'IntLit' {
+        print('INT64_C(')
+        print(decimal(n.text))
+        print(')')
+    } elif n.kind == 'StrLit' { emitString(n.text) }
+    elif n.kind == 'true' or n.kind == 'false' { print(n.kind) }
+    elif n.kind == 'Ident' { emitLocal(n) }
+    println(';')
+    id
+}
+
+fn emitDiscard(g: Emitter, id: int) -> unit {
+    g.indent()
+    print('(void)')
+    emitTemp(id)
+    println(';')
+}
+
+fn emitStatement(inout g: Emitter, n: CheckedNode) -> unit {
+    if n.kind == 'Loop' {
+        g.indent()
+        println('for (;;) {')
+        g.depth += 1
+        # The condition's temporaries must be recomputed on each iteration.
+        test := g.emitValue!(n.children[0])
+        g.indent()
+        print('if (!')
+        emitTemp(test)
+        println(') break;')
+        g.emitBlock!(n.children[1])
+        g.depth = g.depth - 1
+        g.indent()
+        println('}')
+    } elif n.kind == 'Bind' or n.kind == 'Assign' {
+        target := n.children[0]
+        value := g.emitValue!(n.children[1])
+        if target.text == '_' {
+            g.emitDiscard(value)
+            return
+        }
+        g.indent()
+        if n.kind == 'Bind' {
+            print(cType(target.ty))
+            print(' ')
+        }
+        emitLocal(target)
+        print(' = ')
+        if n.text == '+=' {
+            print('shk_add(')
+            emitLocal(target)
+            print(', ')
+            emitTemp(value)
+            print(')')
+        } else { emitTemp(value) }
+        println(';')
+    } else {
+        value := g.emitValue!(n)
+        g.emitDiscard(value)
+    }
+}
+
+fn emitBlock(inout g: Emitter, n: CheckedNode) -> unit {
+    i := 0
+    while i < n.children.len() {
+        g.emitStatement!(n.children[i])
+        i += 1
+    }
+}
+
+fn newEmitter() -> Emitter { { next: 0, depth: 1 } }
+fn noErrors() -> [CheckNote] { [] }
+
+# Write a complete C11 translation of a successfully checked File to stdout.
+# Return diagnostics instead if the backend cannot represent a literal.
+pub fn emitC(tree: CheckedNode) -> [CheckNote] {
+    errors := noErrors()
+    checkLiterals(tree, inout errors)
+    if errors.len() != 0 { return errors }
+
+    g := newEmitter()
+    emitRuntime()
+    println('int main(void) {')
+    g.emitBlock!(tree)
+    println('    return 0;')
+    println('}')
+    errors
+}
