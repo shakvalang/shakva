@@ -1,0 +1,6 @@
+error: unterminated string literal
+  ┌─ unterminated_string.shk:1:6
+  │
+1 │ x := 'abc\
+  │      ^^^^^
+

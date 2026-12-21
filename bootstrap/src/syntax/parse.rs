@@ -1,6 +1,6 @@
 use crate::{
     diag::Diag,
-    source_file::{SourceFile, Span, Spanned},
+    source_file::{BytePos, SourceFile, Span, Spanned},
     symbol::SymbolInterner,
     syntax::*,
 };
@@ -13,7 +13,11 @@ const MAX_DEPTH: usize = 96;
 pub(crate) fn parse_file(file: &SourceFile, syms: &SymbolInterner) -> Parsed<ShakvaFile> {
     let mut lexer = Lexer::new(&file.text, file.span.lo(), syms);
     let current = lexer.next_token();
-    let mut parser = Parser { lexer, current };
+    let mut parser = Parser {
+        lexer,
+        current,
+        syms,
+    };
     Ok(ShakvaFile {
         exprs: parser.sequence(Eof, 0)?,
     })
@@ -22,10 +26,40 @@ pub(crate) fn parse_file(file: &SourceFile, syms: &SymbolInterner) -> Parsed<Sha
 struct Parser<'a> {
     lexer: Lexer<'a>,
     current: Token,
+    syms: &'a SymbolInterner,
 }
 
 fn through(first: Span, last: Span) -> Span {
     Span::try_new(first.lo(), last.hi()).expect("tokens occur in source order")
+}
+
+fn decode_string(raw: &str, start: BytePos) -> Parsed<String> {
+    let mut decoded = String::new();
+    let mut chars = raw[1..raw.len() - 1].char_indices();
+    while let Some((offset, c)) = chars.next() {
+        if c != '\\' {
+            decoded.push(c);
+            continue;
+        }
+        let (_, escape) = chars
+            .next()
+            .expect("a trailing backslash would escape the closing quote");
+        decoded.push(match escape {
+            '\'' | '\\' => escape,
+            'n' => '\n',
+            'r' => '\r',
+            't' => '\t',
+            '0' => '\0',
+            _ => {
+                // Offsets into the body exclude the opening quote.
+                let lo = start + BytePos::from(1 + offset as u32);
+                let hi = lo + BytePos::from(1 + escape.len_utf8() as u32);
+                let span = Span::try_new(lo, hi).expect("an escape spans at least two bytes");
+                return Err(Diag::error(span, "unknown escape sequence"));
+            }
+        });
+    }
+    Ok(decoded)
 }
 
 impl Parser<'_> {
@@ -157,7 +191,16 @@ impl Parser<'_> {
             Wildcard => return Err(Diag::error(span, "wildcard `_` cannot be used as a value")),
             Literal(kind) => ExprKind::LitConst(LitConstData {
                 kind,
-                sym: token.sym,
+                sym: match kind {
+                    LitConstKind::Str { terminated: false } => {
+                        return Err(Diag::error(span, "unterminated string literal"));
+                    }
+                    LitConstKind::Str { terminated: true } => {
+                        let decoded = decode_string(&self.syms.spelling(token.sym), span.lo())?;
+                        self.syms.intern(&decoded)
+                    }
+                    _ => token.sym,
+                },
             }),
             LParen => {
                 let inner = Box::new(self.expr(0, depth + 1)?);
@@ -167,12 +210,42 @@ impl Parser<'_> {
             _ => {
                 return Err(Diag::error(
                     span,
-                    "expected an integer, name or parenthesized expression",
+                    "expected an integer, string, name or parenthesized expression",
                 ));
             }
         };
         let mut lhs = Expr { kind, span };
         while !self.current.line_break_before {
+            if self.current.kind == Dot {
+                self.bump();
+                depth += 1;
+                if depth >= MAX_DEPTH {
+                    return Err(Diag::error(
+                        self.current.span,
+                        "stage0 nesting limit exceeded",
+                    ));
+                }
+                let name = self.require(Ident, "expected a method name")?;
+                if self.current.line_break_before {
+                    return Err(Diag::error(
+                        self.current.span,
+                        "unexpected newline after name",
+                    ));
+                }
+                self.require(LParen, "expected `(` after method name")?;
+                let close = self.require(RParen, "expected a method call with no arguments")?;
+                lhs = Expr {
+                    span: through(lhs.span, close.span),
+                    kind: ExprKind::MethodCall {
+                        receiver: Box::new(lhs),
+                        name: Spanned {
+                            value: name.sym,
+                            span: name.span,
+                        },
+                    },
+                };
+                continue;
+            }
             let value = match self.current.kind {
                 Plus => InfixOp::Add,
                 Lt => InfixOp::Lt,
@@ -199,5 +272,22 @@ impl Parser<'_> {
             };
         }
         Ok(lhs)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decode_string_escapes() {
+        // arrange
+        let raw = r#"'я\'\\\n\r\t\0"'"#;
+
+        // act
+        let decoded = decode_string(raw, BytePos::from(7)).unwrap();
+
+        // assert
+        assert_eq!(decoded, "я'\\\n\r\t\0\"");
     }
 }

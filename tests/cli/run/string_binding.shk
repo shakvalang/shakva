@@ -1,0 +1,8 @@
+text := 'я'
+copy := text
+text = '🙂'
+println((copy).byteLen() + text.byteLen())
+while text.byteLen() < 5 {
+    text = 'hello'
+}
+println(text.byteLen())

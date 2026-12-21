@@ -1,0 +1,6 @@
+error: unexpected newline after name
+  ┌─ newline_before_method_args.shk:2:1
+  │
+2 │ ()
+  │ ^
+

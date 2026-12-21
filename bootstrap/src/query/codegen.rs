@@ -1,4 +1,4 @@
-use super::{Integer, Output, Statement};
+use super::{Integer, Output, Statement, StrValue, Value};
 use std::fmt::Write;
 
 pub(crate) fn codegen_package(program: &[Statement]) -> String {
@@ -17,9 +17,33 @@ struct Generator {
     next_temp: usize,
 }
 
+fn string(value: &StrValue) -> String {
+    match value {
+        StrValue::Local(id) => format!("v{id}"),
+        StrValue::Literal(text) => {
+            // Fixed-width octal escapes preserve UTF-8 bytes and embedded NULs
+            // independently of the C compiler's source character set.
+            let mut literal = String::from("(shk_str){\"");
+            for byte in text.bytes() {
+                write!(literal, "\\{byte:03o}").unwrap();
+            }
+            write!(literal, "\", {}}}", text.len()).unwrap();
+            literal
+        }
+    }
+}
+
 impl Generator {
+    fn value(&mut self, value: &Value) -> String {
+        match value {
+            Value::Int(n) => self.integer(n),
+            Value::Str(text) => string(text),
+        }
+    }
+
     fn integer(&mut self, value: &Integer) -> String {
         match value {
+            Integer::ByteLen(text) => format!("({}).len", string(text)),
             Integer::Literal(n) => format!("INT64_C({n})"),
             Integer::Local(id) => format!("v{id}"),
             Integer::Add(lhs, rhs) => {
@@ -43,13 +67,16 @@ impl Generator {
             match stmt {
                 Statement::Discard(value) => {
                     // Checked arithmetic can still fail when its result is discarded.
-                    let rhs = self.integer(value);
+                    let rhs = self.value(value);
                     writeln!(self.source, "(void){rhs};").unwrap();
                 }
                 Statement::Bind(id, value) | Statement::Assign(id, value) => {
-                    let rhs = self.integer(value);
+                    let rhs = self.value(value);
                     if matches!(stmt, Statement::Bind(..)) {
-                        self.source.push_str("int64_t ");
+                        self.source.push_str(match value {
+                            Value::Int(_) => "int64_t ",
+                            Value::Str(_) => "shk_str ",
+                        });
                     }
                     writeln!(self.source, "v{id} = {rhs};").unwrap();
                 }

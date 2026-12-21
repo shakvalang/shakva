@@ -1,0 +1,6 @@
+error: expected an integer, found a string
+  ┌─ string_add.shk:1:13
+  │
+1 │ println(1 + 'a')
+  │             ^^^
+

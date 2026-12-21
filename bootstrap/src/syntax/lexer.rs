@@ -82,6 +82,8 @@ impl<'a> Lexer<'a> {
                 };
                 (kind, len)
             }
+            Some('\'') => string_token(self.rest),
+            Some('.') => (Dot, 1),
             Some('0'..='9') => (
                 Literal(LitConstKind::Int { base: Base::Dec }),
                 self.rest.bytes().take_while(u8::is_ascii_digit).count(),
@@ -112,6 +114,24 @@ impl<'a> Lexer<'a> {
             line_break_before,
         }
     }
+}
+
+fn string_token(input: &str) -> (TokenKind, usize) {
+    let mut escaped = false;
+    let mut len = 1;
+    let mut terminated = false;
+    for c in input[1..].chars() {
+        if matches!(c, '\r' | '\n') {
+            break;
+        }
+        len += c.len_utf8();
+        if !escaped && c == '\'' {
+            terminated = true;
+            break;
+        }
+        escaped = !escaped && c == '\\';
+    }
+    (Literal(LitConstKind::Str { terminated }), len)
 }
 
 #[cfg(test)]
