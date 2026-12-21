@@ -1,0 +1,416 @@
+tests/cli/run/nested_alias.shk
+  s_dff03b4573eec5::t_68859de0bfaa3a 1-5
+examples/modules.stdout
+  s_dff03b4573eec5::t_a6969229e3026f 1-2
+tests/cli/reject/open_replace.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-8
+shkc/main.shk
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 1-3,27
+tests/cli/run/ufcs_modes.stdout
+  s_dff03b4573eec5::t_088ad19bd2dd0b 1-2
+tests/cli/reject/open_result.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-6
+tests/cli/reject/record_field_type.shk
+  s_dff03b4573eec5::t_68859de0bfaa3a 1-4
+tests/cli/run/recursive_alias.shk
+  s_dff03b4573eec5::t_68859de0bfaa3a 1-3
+tests/cli/run/conditional_module.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-9
+shkc/check_main.shk
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 1-4,38
+docs/bootstrap.md
+  s_dff03b4573eec5::t_088ad19bd2dd0b 113-114,117-119
+  s_dff03b4573eec5::t_a6969229e3026f 102-112,115-116,120-128
+tests/run.py
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 81,88,153
+tests/cli/run/open_union.shk
+  s_dff03b4573eec5::t_57f7a42b347c3e 1-9
+docs/adr/README.md
+  s_dff03b4573eec5::t_a6969229e3026f 13
+bootstrap/src/query/analyze/functions.rs
+  s_dff03b4573eec5::t_229ece3e90b724 69,456,474-477
+  s_dff03b4573eec5::t_f6768d917359f3 1-4,20-21,25-27,32-38,41-42,49,51,170-171,179,181-183,194,216,226-230,296-297,306-309,320-324,351,354,382,407,419,430-432,462,464-466,503-504,522-523,531-532
+  s_dff03b4573eec5::t_57f7a42b347c3e 390-396
+  s_dff03b4573eec5::t_2f7216df402bd6 70-78,141-144,148-149,155-160,174-178,208-210,380,397-406,416,458,495-498,526-529
+  s_dff03b4573eec5::t_f03cb1c277495b 266-270,447-455,478-485,499-502
+  s_dff03b4573eec5::t_9da28473a24cbc 28-30,185,325-327,329-330,413,417
+  s_dff03b4573eec5::t_5ad47ede1d06ad 5,22-24,31,39-40,43-48,50,52-68,79-140,145-147,150-154,161-169,172-173,180,184,186-187,189,191-193,195-198,200-207,211-212,214-215,217-225,298-305,310-319,331-339,341-350,352-353,355-379,381,383-389,408-412,414-415,418,420-429,433-435,437-445,459-461,463,467-468,470-473,505-521,524,530
+  s_dff03b4573eec5::t_5d353ba74a9e8f 213,231-247,249-250,252-265,272-295
+  s_dff03b4573eec5::t_0fe992a5716172 6-19,188,190,199,248,251,271,328,340,436,446,457,469,486-494,525
+tests/cli/reject/immutable_fn.stderr
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-6
+tests/cli/run/record_field_order.shk
+  s_dff03b4573eec5::t_68859de0bfaa3a 1-3
+tests/cli/run/file_return.stdout
+  s_dff03b4573eec5::t_a060e8a3ffb505 1
+tests/modules/counter.shk
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-5
+tests/cli/reject/early_export.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-4
+tests/cli/reject/interface_read_only.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-6
+bootstrap/src/query/analyze.rs
+  s_dff03b4573eec5::t_f03cb1c277495b 288-291,712-721,723-742,891-896,902-903,1015-1016
+  s_dff03b4573eec5::t_2f7216df402bd6 31,175,834-838,909-920,928-932,938-939
+  s_dff03b4573eec5::t_5ad47ede1d06ad 2,4-8,19-20,29-30,32,34-46,48,53-59,63,74-87,90-91,95-106,115,118-122,124-129,131-135,154-158,161,173-174,181,194,197-201,205-208,210,212,219,221,239,254,272,276-277,292,299-301,303,305-307,309-312,314-332,336,338,359,361-364,377,397,400-402,415-419,452,478-479,482,484-489,491-499,515-522,524-532,542-543,545,595,605,655-657,659-664,697-698,703-707,743-755,765-771,789,791-794,796-797,799-832,839-850,877-879,887,958-965,1044,1091-1095
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 109-110
+  s_dff03b4573eec5::t_229ece3e90b724 722,904,908
+  s_dff03b4573eec5::t_57f7a42b347c3e 795,798,851-876
+  s_dff03b4573eec5::t_b864681b8ef4bd 163,167
+  s_dff03b4573eec5::t_e6cbba5f35e211 1,24,93-94,108,112-114,116
+  s_dff03b4573eec5::t_9da28473a24cbc 3,47,65,89,296-297,500-511,513-514,756-764,1017
+  s_dff03b4573eec5::t_0fe992a5716172 12,17-18,182-184,186-191,275,278-286,308,833,897-901,905-907,967
+  s_dff03b4573eec5::t_5d353ba74a9e8f 64,88,274,365,490,533-541,600-604,658,665-696,699-702,708-711,772-788,790
+  s_dff03b4573eec5::t_46bc26880b376c 33,956
+tests/cli/run/explicit_paths.stdout
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-2
+tests/cli/reject/passing_mode_overload.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-2
+tests/cli/run/imports.stdout
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-8
+tests/modules/both.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1
+tests/cli/reject/inout_receiver.shk
+  s_dff03b4573eec5::t_68859de0bfaa3a 1-2
+bootstrap/src/syntax/parse.rs
+  s_dff03b4573eec5::t_01fac6bb2ed0c7 351,476-478
+  s_dff03b4573eec5::t_227533edc72b76 20,22-24,28,87-110,123-125,127-130,132-137,140-179,183-212,214,217-219,225-229,235-236,239-242,244-265,267-279,281-292,294,299-350,411-412,435-471,545-554,557,642-645,647,649-669,671-679,697-722,724-730,751-755,766,818
+  s_dff03b4573eec5::t_2f7216df402bd6 221-224,230,648
+  s_dff03b4573eec5::t_f03cb1c277495b 111-118,368,371-376
+  s_dff03b4573eec5::t_229ece3e90b724 119-122,369
+  s_dff03b4573eec5::t_5d353ba74a9e8f 472-475,572-575,756-759
+  s_dff03b4573eec5::t_14af68e32dee99 352
+tests/cli/run/definition_scope.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-9
+shkc/emit_main.shk
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 1-4,9
+tests/cli/run/associated_alias.shk
+  s_dff03b4573eec5::t_57f7a42b347c3e 1-7
+tests/cli/reject/open_hidden.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-2
+tests/cli/reject/early_export.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-8
+bootstrap/src/syntax/ast.rs
+  s_dff03b4573eec5::t_088ad19bd2dd0b 87
+  s_dff03b4573eec5::t_229ece3e90b724 44,68
+  s_dff03b4573eec5::t_2f7216df402bd6 32,35
+  s_dff03b4573eec5::t_227533edc72b76 10-13,23,28,37,41-43,45-46,50-54,60-63,107,184,280-297
+  s_dff03b4573eec5::t_681c53700bd920 298
+tests/cli/run/open_function.shk
+  s_dff03b4573eec5::t_57f7a42b347c3e 1-11
+tests/parser/modules.stdout
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-50
+tests/cli/reject/pub_identifier.stderr
+  s_dff03b4573eec5::t_16b6b6ab933163 1
+tests/cli/run/call_forms.stdout
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-4
+tests/cli/reject/interface_write.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-3
+bootstrap/src/syntax/lexer.rs
+  s_dff03b4573eec5::t_227533edc72b76 9,55-56,89,104
+  s_dff03b4573eec5::t_229ece3e90b724 103
+tests/cli/run/import_effects.stdout
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-2
+tests/cli/run/ufcs_modes.shk
+  s_dff03b4573eec5::t_088ad19bd2dd0b 1-8
+tests/cli/run/conditional_module.stdout
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-2
+bootstrap/src/query/codegen.rs
+  s_dff03b4573eec5::t_57f7a42b347c3e 14,16-18,52
+  s_dff03b4573eec5::t_5d353ba74a9e8f 12,50
+  s_dff03b4573eec5::t_5ad47ede1d06ad 77-78
+  s_dff03b4573eec5::t_d2574199ed0025 11,15,51,58,76,105-106
+  s_dff03b4573eec5::t_9da28473a24cbc 4,13,24,49
+shkc/lex.shk
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 17-18,26
+  s_dff03b4573eec5::t_68859de0bfaa3a 19,22,137
+  s_dff03b4573eec5::t_236bb4b462d43c 4
+tests/cli/run/open_function.stdout
+  s_dff03b4573eec5::t_57f7a42b347c3e 1-3
+bootstrap/src/query/runtime.c
+  s_dff03b4573eec5::t_d2574199ed0025 166-180
+tests/cli/reject/passing_mode_overload.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-8
+tests/cli/reject/read_only_constant.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-6
+tests/cli/reject/interface_read_only.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-3
+tests/cli/reject/private_member.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-2
+tests/cli/run/strict_exit.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-12
+bootstrap/src/query/modules.rs
+  s_dff03b4573eec5::t_5ad47ede1d06ad 2-3,5,7-11,20-21,25-27,34-59,61,71-86,89-91
+  s_dff03b4573eec5::t_0fe992a5716172 4,19,64
+  s_dff03b4573eec5::t_d2574199ed0025 1,6,12-16,18,22-24,30-33,60,62-63,65-70,87-88,92
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 17,28-29
+tests/cli/reject/escaping_store.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-3
+tests/cli/reject/read_only_member.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-2
+tests/cli/reject/ambiguous_import.stderr
+  s_dff03b4573eec5::t_2f7216df402bd6 5
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-4,6
+tests/cli/reject/missing_import.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1
+tests/cli/run/open_tuple.shk
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-16
+shkc/driver.shk
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 1-7,24-25,36
+tests/cli/reject/const_forward.stderr
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-8
+tests/cli/reject/immutable_fn.shk
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-2
+tests/cli/run/module_collection.shk
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-7
+tests/cli/run/constant_interface.stdout
+  s_dff03b4573eec5::t_a0d5c97967ba08 1
+tests/cli/run/modules.shk
+  s_dff03b4573eec5::t_b864681b8ef4bd 1-14
+tests/parser/declaration.stdout
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-23
+shkc/emit.shk
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 1-5,77,81,84
+  s_dff03b4573eec5::t_68859de0bfaa3a 38,118,245
+tests/cli/reject/early_call.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-4
+bootstrap/src/query/analyze/tuples.rs
+  s_dff03b4573eec5::t_57f7a42b347c3e 33,40,136,138-142,145,161,213-218
+  s_dff03b4573eec5::t_229ece3e90b724 6,74-75
+  s_dff03b4573eec5::t_9da28473a24cbc 232,276-278
+  s_dff03b4573eec5::t_e6cbba5f35e211 1-2,4-5,7,9-11,13,17-18,20,23-24,26,29-31,38,45-47,63-66,68,82,97-98,106,108,110,118-119,127,151,160,162-166,175-177,188,191,203-204,206,211-212,225-227,229-231,238-239,255-256,268-272,293-294,309-310,331-334,356-359,366,389,396-397,399-402
+  s_dff03b4573eec5::t_5ad47ede1d06ad 3,12,14-16,19,21-22,25,27-28,32,34-37,39,41-44,48-62,67,76-81,83-96,99-105,107,109,111-117,120-126,128-135,137,143-144,146-150,152-159,167-169,171-174,178-187,189-190,192-202,205,207-210,219-224,228,233-237,240-254,257-267,273-275,279-292,295-308,311-330,335-355,360-365,367-388,390-395,398
+  s_dff03b4573eec5::t_f03cb1c277495b 69-73,170
+  s_dff03b4573eec5::t_a0d5c97967ba08 8
+tests/cli/reject/lambda_forward.stderr
+  s_dff03b4573eec5::t_2f7216df402bd6 1-2,5
+  s_dff03b4573eec5::t_d4733f0d9afdf4 3-4,6
+tests/cli/run/local_capture.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-5
+shkc/check.shk
+  s_dff03b4573eec5::t_236bb4b462d43c 10,72,161
+  s_dff03b4573eec5::t_68859de0bfaa3a 12-13,15-16,19,23,43,65,74-75,80,163-164,201,208
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 1-5,8,11,53-54
+examples/modules/arithmetic.shk
+  s_dff03b4573eec5::t_a6969229e3026f 1-6
+tests/cli/run/inout_fields.shk
+  s_dff03b4573eec5::t_68859de0bfaa3a 1-2
+bootstrap/src/query/analyze/joins.rs
+  s_dff03b4573eec5::t_57f7a42b347c3e 42-70
+  s_dff03b4573eec5::t_f03cb1c277495b 147-166,168,172-194,196
+  s_dff03b4573eec5::t_9da28473a24cbc 1-41,71-146,167,169-171,195,197-203
+tests/cli/reject/early_call.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-8
+tests/cli/run/interface.shk
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-16
+tests/cli/reject/interface_write.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-6
+tests/cli/reject/closed_pattern.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-6
+tests/cli/reject/dynamic_import.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-2
+docs/modules.md
+  s_dff03b4573eec5::t_088ad19bd2dd0b 126-128
+  s_dff03b4573eec5::t_65ee23e746b540 1-59,62-125,129-148
+  s_dff03b4573eec5::t_2f7216df402bd6 60-61
+tests/modules/both/mod.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1
+tests/cli/run/tuple_parameter.stdout
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1
+tests/cli/reject/dynamic_import.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-6
+tests/cli/run/closures.shk
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-11
+tests/cli/run/record_alias.shk
+  s_dff03b4573eec5::t_68859de0bfaa3a 1-3
+tests/cli/reject/closed_tuple.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-6
+tests/cli/reject/early_reference.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-3
+tests/cli/reject/constant_capture.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-6
+tests/tokens.shk
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 1-3,16,18,22
+tests/cli/reject/ambiguous_call.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-3
+docs/semantics.md
+  s_dff03b4573eec5::t_65ee23e746b540 4,42,65-66,106-109,111-130,133-137,140-147,195-196,343,505-511,565
+tests/cli/reject/closed_tuple.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-2
+bootstrap/src/driver.rs
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 18
+  s_dff03b4573eec5::t_5ad47ede1d06ad 56-62
+tests/modules/bundle/mod.shk
+  s_dff03b4573eec5::t_a060e8a3ffb505 1
+tests/cli/reject/open_hidden.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-6
+shkc/sketches/parse.shk
+  s_dff03b4573eec5::t_088ad19bd2dd0b 113,126,172
+  s_dff03b4573eec5::t_68859de0bfaa3a 10-12,19,27,29,40,56-57,78,89,121,139,154,163
+tests/cli/reject/closed_pattern.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1
+tests/parser/declaration.shk
+  s_dff03b4573eec5::t_68859de0bfaa3a 1
+docs/shakva.ebnf
+  s_dff03b4573eec5::t_65ee23e746b540 35-37,41,52-53,56-62,96-99,112-113,130-131,140-141,151,162-166
+tests/cli/run/module_unit.stdout
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-2
+tests/check_lexer.py
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 117
+tests/cli/reject/const_forward.shk
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-2
+docs/proposals/nominal-types.md
+  s_dff03b4573eec5::t_088ad19bd2dd0b 12-15
+tests/cli/run/tuple_copy.shk
+  s_dff03b4573eec5::t_088ad19bd2dd0b 1-8
+tests/cli/reject/escaping_store.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-8
+tests/cli/reject/read_only_member.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-6
+tests/cli/run/tree.shk
+  s_dff03b4573eec5::t_68859de0bfaa3a 1,3
+tests/cli/reject/cyclic_import.stderr
+  s_dff03b4573eec5::t_2f7216df402bd6 5
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-4,6
+tests/cli/reject/escaping_write.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-3
+tests/cli/run/tuple_parameter.shk
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-2
+tests/parser/modules.shk
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-10
+tests/cli/run/file_return.shk
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-6
+shkc/sketches/lex.shk
+  s_dff03b4573eec5::t_68859de0bfaa3a 26-28,34,43,70
+  s_dff03b4573eec5::t_236bb4b462d43c 4
+tests/cli/run/interface.stdout
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-4
+tests/cli/reject/escaping_lambda.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-4
+tests/cli/reject/cyclic_import.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1
+README.md
+  s_dff03b4573eec5::t_a6969229e3026f 7-13,21,39,49-50,59
+docs/adr/0009-module-initializers.md
+  s_dff03b4573eec5::t_a6969229e3026f 1-36
+tests/cli/run/explicit_paths.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-2
+bootstrap/src/query/mod.rs
+  s_dff03b4573eec5::t_5ad47ede1d06ad 3
+tests/cli/run/tuple_types.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-12
+tests/cli/run/import_effects.shk
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-7
+tests/cli/reject/early_reference.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-8
+tests/cli/run/imports.shk
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-12
+tests/cli/reject/open_replace.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-4
+tests/cli/reject/record_field_name.shk
+  s_dff03b4573eec5::t_68859de0bfaa3a 1-2
+tests/cli/reject/missing_import.stderr
+  s_dff03b4573eec5::t_2f7216df402bd6 5
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-4,6
+tests/cli/reject/open_result.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-3
+tests/cli/reject/escaping_write.stderr
+  s_dff03b4573eec5::t_2f7216df402bd6 2,5-8
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1,3-4,9
+tests/cli/reject/constant_capture.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-3
+tests/README.md
+  s_dff03b4573eec5::t_a6969229e3026f 33-39
+tests/cli/run/strict_exit.stdout
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-3
+tests/cli/run/module_collection.stdout
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-3
+tests/cli/run/module_unit.shk
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-6
+tests/cli/reject/public_capture.stderr
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-8
+bootstrap/src/syntax/token.rs
+  s_dff03b4573eec5::t_227533edc72b76 49-51
+  s_dff03b4573eec5::t_229ece3e90b724 52
+tests/cli/reject/read_only_constant.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-2
+tests/cli/run/open_tuple.stdout
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-6
+tests/cli/run/definition_scope.stdout
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-2
+tests/cli/run/associated_alias.stdout
+  s_dff03b4573eec5::t_57f7a42b347c3e 1
+tests/cli/run/modules.stdout
+  s_dff03b4573eec5::t_b864681b8ef4bd 1-4
+tests/cli/reject/ambiguous_import.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1
+bootstrap/src/query/analyze/bodies.rs
+  s_dff03b4573eec5::t_5d353ba74a9e8f 119-122,124-126,168,171-176,180,276,278-280,289,292
+  s_dff03b4573eec5::t_9da28473a24cbc 71-83,85,97,177-179,182,200-203,219-233,236,265,322-323,335-339,375,398-401,403,412-421,431-437
+  s_dff03b4573eec5::t_0fe992a5716172 3-8,217,255-260,294-299,324-328
+  s_dff03b4573eec5::t_b4c5f2cd30a836 1-2,20,87-89,91,113,117,133,139-140,157,164,181,186-187,194-195,207-209,234-235,237,253-254,310,312,314,329-331,357,359,361-363,388,390-391,422-424,428,446-447
+  s_dff03b4573eec5::t_5ad47ede1d06ad 18,21,60-62,64-70,86,90,92-96,98-112,114-116,118,123,127-132,134-138,141-142,155-156,165-167,169-170,183-185,188-193,197-199,205-206,211-216,218,238-252,261-264,266-275,277,281-282,286-288,290-291,293,300-309,311,313,315-318,320-321,332-334,340-356,358,360,364-374,376-387,389,392-397,402,404-411,425-427,429-430,438-445
+  s_dff03b4573eec5::t_57f7a42b347c3e 319
+  s_dff03b4573eec5::t_f03cb1c277495b 283-285
+  s_dff03b4573eec5::t_2f7216df402bd6 158-163,196,204,210
+  s_dff03b4573eec5::t_a0d5c97967ba08 9-17,19,22-59,63,84,143-154
+tests/cli/reject/early_capture.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-4
+tests/cli/run/open_union.stdout
+  s_dff03b4573eec5::t_57f7a42b347c3e 1
+tests/cli/run/final_declaration.shk
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-6
+tests/cli/run/closures.stdout
+  s_dff03b4573eec5::t_a060e8a3ffb505 1-4
+tests/cli/reject/private_member.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-6
+tests/cli/reject/escaping_lambda.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-8
+tests/cli/run/final_declaration.stdout
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-2
+tests/cli/reject/ambiguous_call.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-6
+shkc/parse.shk
+  s_dff03b4573eec5::t_68859de0bfaa3a 8-9,15,49,89,115,138,143,146,154,160,170-176,231-236,244-246,254-258,265-271,273,279-285,287-298,344-345,348-357,362,367,370,414,423,425,525,537-552,667
+  s_dff03b4573eec5::t_236bb4b462d43c 10,12
+  s_dff03b4573eec5::t_4895d3bb491af5 404,570-571,607,621
+  s_dff03b4573eec5::t_3fbd2dacab9f6d 1-4,7,80,82,86,96,99
+  s_dff03b4573eec5::t_16b6b6ab933163 30,39,54,61,73,123,127,195,208,210,230,243,327,424,428,438,465,490,501,511,584,598,624-625,630,659,673
+tests/cli/run/local_capture.stdout
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1
+tests/cli/reject/public_capture.shk
+  s_dff03b4573eec5::t_3bec7d9f9ed65e 1-2
+tests/cli/run/constant_interface.shk
+  s_dff03b4573eec5::t_a0d5c97967ba08 1-4
+tests/cli/reject/early_capture.stderr
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-8
+tests/lexer.json
+  s_dff03b4573eec5::t_65ee23e746b540 3-5
+  s_dff03b4573eec5::t_3c1362486e5fcd 2
+tests/cli/run/tuple_types.stdout
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-4
+examples/modules.shk
+  s_dff03b4573eec5::t_a6969229e3026f 1-8
+tests/cli/run/tuple_copy.stdout
+  s_dff03b4573eec5::t_088ad19bd2dd0b 1-4
+tests/cli/run/call_forms.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-12
+tests/cli/reject/lambda_forward.shk
+  s_dff03b4573eec5::t_d4733f0d9afdf4 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1407bf4bc1a94d6001e70f9078abbecb192e39a5",
+  "prompts": {},
+  "sessions": {
+    "s_dff03b4573eec5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29a30-49fd-7781-a395-e68e2488e68d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
