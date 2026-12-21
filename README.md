@@ -2,7 +2,7 @@
 
 The [bootstrap plan](docs/bootstrap.md) tracks progress toward a Shakva
 compiler that can rebuild itself through C. Today, the Rust compiler
-(stage0) can build the lexer and parser written in Shakva.
+(stage0) can build the lexer, parser and first type checker written in Shakva.
 
 ## Parse Shakva with Shakva
 
@@ -23,6 +23,21 @@ parent-child relationship. Syntax errors go to stderr with exit code 1.
 To consume the tree in another Shakva pass, compile your entry file in
 place of `shkc/main.shk` and call `parseFile(input, 0)`. See the
 [bootstrap scope](docs/bootstrap.md#stage0-scope-for-the-parser).
+
+## Check Fibonacci with Shakva
+
+Build the [checker](shkc/check.shk) and inspect the types and bindings
+of the example without running it.
+
+```sh
+cargo run --quiet -- shkc/lex.shk shkc/parse.shk shkc/check.shk shkc/check_main.shk -o target/check
+target/check < examples/fibonacci.shk
+```
+
+In the output, `Ident 56..57 a : int -> 8..9` means the read of `a` in
+`a + b` refers to the integer declared at bytes 8 through 9 (exclusive).
+The checker reports errors on stderr and exits with code 1. It supports
+the [Fibonacci subset](docs/bootstrap.md#checking-fibonacci-in-shakva).
 
 ## Run the stage0 example
 

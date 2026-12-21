@@ -1,0 +1,2 @@
+error 8..9 duplicate binding in this scope
+note 0..1 first declared here

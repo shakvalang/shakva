@@ -1,0 +1,2 @@
+error 8..12 expected an integer, found a string
+error 15..21 unknown name `未知`

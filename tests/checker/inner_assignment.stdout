@@ -1,0 +1,16 @@
+File 0..55 : unit
+  Bind 0..6 := : unit
+    Pattern 0..1 x : int
+    IntLit 5..6 1 : int
+  Loop 7..47 while : unit
+    false 13..18 false : bool
+    Body 19..47 : unit
+      Bind 25..33 := : unit
+        Pattern 25..26 x : str
+        StrLit 30..33 'x' : str
+      Assign 38..45 = : unit
+        Ident 38..39 x : str -> 25..26
+        StrLit 42..45 'y' : str
+  Assign 48..54 += : unit
+    Ident 48..49 x : int -> 0..1
+    IntLit 53..54 2 : int

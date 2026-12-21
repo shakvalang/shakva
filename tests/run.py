@@ -35,14 +35,14 @@ def run(compiler, source, *, stdin=False):
         return process.returncode, stdout, stderr
 
 
-def check(compiler, source, *, parser=False):
-    expected = TESTS / "parser" / source.name if parser else source
+def check(compiler, source, *, expectations=None):
+    expected = expectations / source.name if expectations else source
     stdout = expected.with_suffix(".stdout")
     stderr = expected.with_suffix(".stderr")
     if not stdout.is_file() and not stderr.is_file():
         return ["missing .stdout or .stderr expectation"]
 
-    code, out, err = run(compiler, source, stdin=parser)
+    code, out, err = run(compiler, source, stdin=expectations is not None)
 
     errors = []
     expected_code = 1 if stderr.is_file() else 0
@@ -72,21 +72,30 @@ def discover():
         yield expected.with_suffix(".shk")
 
 
-def frontend(compiler, selected=None):
+def frontend(compiler, phase, selected=None):
     root = TESTS.parent
-    inputs = sorted((TESTS / "parser").glob("*.shk"))
+    expectations = TESTS / phase
+    inputs = sorted(expectations.glob("*.shk"))
     inputs.append(root / "examples/fibonacci.shk")
+    sources = ["shkc/lex.shk", "shkc/parse.shk"]
+    if phase == "checker":
+        sources.extend(["shkc/check.shk", "shkc/check_main.shk"])
+        inputs.append(TESTS / "cli/run/shadowing.shk")
+        for case in ("unknown_name", "out_of_scope", "string_add", "missing_comparison",
+                     "duplicate_binding", "string_assignment", "string_add_assign", "shadow_println"):
+            inputs.append(TESTS / "cli/reject" / f"{case}.shk")
+    else:
+        sources.append("shkc/main.shk")
     with tempfile.TemporaryDirectory() as directory:
-        exe = Path(directory) / "parse"
-        subprocess.run([compiler, "shkc/lex.shk", "shkc/parse.shk", "shkc/main.shk", "-o", exe],
-                       cwd=root, check=True, timeout=30)
+        exe = Path(directory) / phase
+        subprocess.run([compiler, *sources, "-o", exe], cwd=root, check=True, timeout=30)
         for source in selected or inputs:
-            errors = check(exe, source, parser=True)
+            errors = check(exe, source, expectations=expectations)
             if errors:
-                print(f"FAIL parsing {source}", *errors, sep="\n")
+                print(f"FAIL {phase} {source}", *errors, sep="\n")
                 return False
-            print(f"PASS parsing {source}")
-        if selected:
+            print(f"PASS {phase} {source}")
+        if selected or phase != "parser":
             return True
         # A self-parse must reach the last declaration, including its body.
         for source in sorted(root.glob("shkc/**/*.shk")):
@@ -105,13 +114,17 @@ def frontend(compiler, selected=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compiler", type=Path, default=DEFAULT_COMPILER)
+    parser.add_argument("--checker", action="store_true", help="run only the Shakva checker")
     parser.add_argument("files", nargs="*", type=Path, help="individual .shk cases")
     args = parser.parse_args()
     compiler = args.compiler.resolve()
     if not compiler.is_file():
         parser.error(f"{compiler} not found. Run cargo build or pass --compiler")
-    if args.files and all(path.resolve().parent == TESTS / "parser" for path in args.files):
-        return int(not frontend(compiler, args.files))
+    if args.checker:
+        return int(not frontend(compiler, "checker", args.files))
+    for phase in ("parser", "checker"):
+        if args.files and all(path.resolve().parent == TESTS / phase for path in args.files):
+            return int(not frontend(compiler, phase, args.files))
     cases = args.files or list(discover())
     if not cases:
         parser.error("no CLI tests found")
@@ -133,7 +146,7 @@ def main():
     if not args.files:
         from check_lexer import check_lexer
         check_lexer(compiler)
-        if not frontend(compiler):
+        if not frontend(compiler, "parser") or not frontend(compiler, "checker"):
             return 1
     return int(failed > 0)
 

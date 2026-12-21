@@ -1,0 +1,6 @@
+x := 1
+while false {
+    x := 'x'
+    x = 'y'
+}
+x += 2
