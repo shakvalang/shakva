@@ -255,6 +255,8 @@ impl PrefixOp {
 #[derive(Debug)]
 pub enum CompareOp {
     Eq,
+    /// Inequality (`!=`).
+    Ne,
     Gt,
     Ge,
     Lt,

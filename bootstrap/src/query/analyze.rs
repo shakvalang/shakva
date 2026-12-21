@@ -2,7 +2,7 @@ use super::codegen::{Element, Generator, Type, Value, literal};
 use crate::{
     ci::CompilerInstance,
     diag::Diag,
-    source_file::{SourceFile, Span},
+    source_file::{SourceFile, Span, Spanned},
     symbol::{Symbol, SymbolInterner},
     syntax::*,
 };
@@ -24,6 +24,7 @@ struct Analyzer<'a> {
     scopes: Vec<HashMap<Symbol, Binding>>,
     next_id: usize,
     loop_depth: usize,
+    value_depth: usize,
     result: Option<Type>,
     reserved: Vec<String>,
     out: Generator,
@@ -56,6 +57,7 @@ pub(crate) fn compile_package(
                 scopes: vec![],
                 next_id: 0,
                 loop_depth: 0,
+                value_depth: 0,
                 result: None,
                 reserved: vec![],
                 out: Generator::default(),
@@ -352,12 +354,17 @@ impl Analyzer<'_> {
 
     fn expect(&mut self, e: &Expr, ty: Type) -> Checked<String> {
         let v = self.value(e, Some(ty))?;
-        if v.ty == ty {
-            return Ok(v.code);
+        Self::check_type(v.ty, e.span, ty)?;
+        Ok(v.code)
+    }
+
+    fn check_type(actual: Type, span: Span, expected: Type) -> Checked<()> {
+        if actual == expected {
+            return Ok(());
         }
         Err(Diag::error(
-            e.span,
-            match (ty, v.ty) {
+            span,
+            match (expected, actual) {
                 (Int, Str) => "expected an integer, found a string",
                 (Int, Bool) => "expected an integer, found a boolean",
                 (Int, Scalar) => "expected an integer, found `str | unit`",
@@ -367,7 +374,22 @@ impl Analyzer<'_> {
         ))
     }
 
-    fn value(&mut self, e: &Expr, hint: Option<Type>) -> Checked<Value> {
+    fn value(&mut self, mut e: &Expr, hint: Option<Type>) -> Checked<Value> {
+        while let ExprKind::Paren { inner } = &e.kind {
+            e = inner;
+        }
+        // Suffixes at different parenthesis levels can combine into a much
+        // deeper tree than the parser's recursive descent.
+        if self.value_depth >= MAX_DEPTH {
+            return Err(Diag::error(e.span, "stage0 nesting limit exceeded"));
+        }
+        self.value_depth += 1;
+        let value = self.lower_value(e, hint);
+        self.value_depth -= 1;
+        value
+    }
+
+    fn lower_value(&mut self, e: &Expr, hint: Option<Type>) -> Checked<Value> {
         use ExprKind as E;
         let (ty, code) = match &e.kind {
             E::LitConst(d) => {
@@ -393,7 +415,6 @@ impl Analyzer<'_> {
                     (b.ty, b.code)
                 }
             }
-            E::Paren { inner } => return self.value(inner, hint),
             E::Field(base, name) => {
                 let v = self.value(base, None)?;
                 let (i, ty) = self.field(v.ty, *name)?;
@@ -446,46 +467,8 @@ impl Analyzer<'_> {
             E::Prefix { op, rhs } if matches!(op.value, PrefixOp::Not) => {
                 (Bool, format!("!{}", self.expect(rhs, Bool)?))
             }
-            E::Infix { op, lhs, rhs } => {
-                use InfixOp::*;
-                match op.value {
-                    And | Or => {
-                        let a = self.expect(lhs, Bool)?;
-                        let invert = if matches!(op.value, Or) { "!" } else { "" };
-                        self.out.line(format!("if ({invert}{a}) {{"));
-                        let b = self.expect(rhs, Bool)?;
-                        self.out.line(format!("{a} = {b}; }}"));
-                        return Ok(Value { ty: Bool, code: a });
-                    }
-                    Eq | Ne => {
-                        let a = self.value(lhs, None)?;
-                        let b = self.expect(rhs, a.ty)?;
-                        let test = match a.ty {
-                            Str => format!("equal({}, {b})", a.code),
-                            Bool | Int => format!("({} == {b})", a.code),
-                            _ => return Err(Diag::error(e.span, "unsupported equality operands")),
-                        };
-                        (
-                            Bool,
-                            if matches!(op.value, Ne) {
-                                format!("!{test}")
-                            } else {
-                                test
-                            },
-                        )
-                    }
-                    Add | Sub | Lt => {
-                        let a = self.expect(lhs, Int)?;
-                        let b = self.expect(rhs, Int)?;
-                        match op.value {
-                            Add => (Int, format!("checked_add({a}, {b})")),
-                            Sub => (Int, format!("checked_sub({a}, {b})")),
-                            _ => (Bool, format!("{a} < {b}")),
-                        }
-                    }
-                    _ => return Err(Diag::error(op.span, "unsupported operator")),
-                }
-            }
+            E::Infix { .. } => return self.infix(e),
+            E::Compare { first, rest } => return self.compare(first, rest),
             E::Call { callee, args } => {
                 let E::Ref(name) = callee.kind else {
                     return Err(Diag::error(callee.span, "expected a function name"));
@@ -500,6 +483,75 @@ impl Analyzer<'_> {
             _ => return Err(Diag::error(e.span, "expected a value")),
         };
         Ok(self.out.temp(ty, code))
+    }
+
+    fn infix(&mut self, mut e: &Expr) -> Checked<Value> {
+        use InfixOp::*;
+        // Walk the left spine iteratively so long sums do not consume one
+        // stack frame per operator. Right operands still run in source order.
+        let mut pending = Vec::new();
+        while let ExprKind::Infix { lhs, op, rhs } = &e.kind {
+            pending.push((lhs.span, op, rhs));
+            e = lhs;
+        }
+        let mut value = self.value(e, None)?;
+        for (span, op, rhs) in pending.into_iter().rev() {
+            let a = &value.code;
+            match op.value {
+                And | Or => {
+                    Self::check_type(value.ty, span, Bool)?;
+                    let invert = if matches!(op.value, Or) { "!" } else { "" };
+                    self.out.line(format!("if ({invert}{a}) {{"));
+                    let b = self.expect(rhs, Bool)?;
+                    self.out.line(format!("{a} = {b}; }}"));
+                }
+                Add | Sub => {
+                    Self::check_type(value.ty, span, Int)?;
+                    let b = self.expect(rhs, Int)?;
+                    let function = if matches!(op.value, Add) {
+                        "checked_add"
+                    } else {
+                        "checked_sub"
+                    };
+                    value = self.out.temp(Int, format!("{function}({a}, {b})"));
+                }
+                _ => return Err(Diag::error(op.span, "unsupported operator")),
+            }
+        }
+        Ok(value)
+    }
+
+    fn compare(&mut self, first: &Expr, rest: &[(Spanned<CompareOp>, Expr)]) -> Checked<Value> {
+        use CompareOp::*;
+        let mut left = self.value(first, None)?;
+        let mut left_span = first.span;
+        let result = self.out.temp(Bool, "1");
+        for (i, (op, rhs)) in rest.iter().enumerate() {
+            // Keep each middle operand in scope for the next comparison.
+            if i != 0 {
+                self.out.line(format!("if ({}) {{", result.code));
+            }
+            if matches!(op.value, Lt) {
+                Self::check_type(left.ty, left_span, Int)?;
+            }
+            let a = &left.code;
+            let b = self.expect(rhs, left.ty)?;
+            let test = match (&op.value, left.ty) {
+                (Eq, Str) => format!("equal({a}, {b})"),
+                (Ne, Str) => format!("!equal({a}, {b})"),
+                (Eq, Bool | Int) => format!("{a} == {b}"),
+                (Ne, Bool | Int) => format!("{a} != {b}"),
+                (Lt, Int) => format!("{a} < {b}"),
+                _ => return Err(Diag::error(op.span, "unsupported comparison operands")),
+            };
+            self.out.line(format!("{} = {test};", result.code));
+            left.code = b;
+            left_span = rhs.span;
+        }
+        for _ in 1..rest.len() {
+            self.out.line("}");
+        }
+        Ok(result)
     }
 
     fn reserve(&mut self, arg: &Expr) -> Checked<Binding> {

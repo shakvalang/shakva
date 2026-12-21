@@ -7,8 +7,8 @@ use crate::{
 use TokenKind::*;
 
 type Parsed<T> = Result<T, Diag>;
-// Bound recursive descent and the depth of the resulting boxed tree.
-const MAX_DEPTH: usize = 96;
+// Bound recursive descent and the number of suffixes at each level.
+pub(crate) const MAX_DEPTH: usize = 96;
 
 pub(crate) fn parse_file(file: &SourceFile, syms: &SymbolInterner) -> Parsed<ShakvaFile> {
     let mut lexer = Lexer::new(&file.text, file.span.lo(), syms);
@@ -569,17 +569,43 @@ impl Parser<'_> {
             if left < min_bp {
                 break;
             }
-            let op = Spanned {
-                value,
-                span: self.bump().span,
-            };
+            let op_span = self.bump().span;
             depth += 1;
             let rhs = self.expr(right, depth)?;
             let span = through(lhs.span, rhs.span);
+            let comparison = match value {
+                InfixOp::Eq => Some(CompareOp::Eq),
+                InfixOp::Ne => Some(CompareOp::Ne),
+                InfixOp::Lt => Some(CompareOp::Lt),
+                _ => None,
+            };
+            if let Some(value) = comparison {
+                let op = Spanned {
+                    value,
+                    span: op_span,
+                };
+                // Parentheses keep (a == b) == c distinct from a == b == c.
+                if let ExprKind::Compare { rest, .. } = &mut lhs.kind {
+                    rest.push((op, rhs));
+                    lhs.span = span;
+                } else {
+                    lhs = Expr {
+                        span,
+                        kind: ExprKind::Compare {
+                            first: Box::new(lhs),
+                            rest: vec![(op, rhs)],
+                        },
+                    };
+                }
+                continue;
+            }
             lhs = Expr {
                 kind: ExprKind::Infix {
                     lhs: Box::new(lhs),
-                    op,
+                    op: Spanned {
+                        value,
+                        span: op_span,
+                    },
                     rhs: Box::new(rhs),
                 },
                 span,
