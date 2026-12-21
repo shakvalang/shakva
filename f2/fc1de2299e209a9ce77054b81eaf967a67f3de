@@ -1,0 +1,78 @@
+tests/cli/reject/newline_before_method_args.stderr
+  s_cb03bffc9958f2::t_80ce0dfbc42522 1-6
+tests/cli/reject/byte_len_argument.stderr
+  s_cb03bffc9958f2::t_06466ac0e613fc 1-6
+tests/cli/run/byte_len.shk
+  s_cb03bffc9958f2::t_80ce0dfbc42522 3-4
+  s_cb03bffc9958f2::t_06466ac0e613fc 6
+  s_cb03bffc9958f2::t_b0c4da640fa19f 1-2,5
+tests/cli/reject/byte_len_receiver.stderr
+  s_cb03bffc9958f2::t_06466ac0e613fc 1-6
+tests/cli/reject/invalid_escape.stderr
+  s_cb03bffc9958f2::t_06466ac0e613fc 1-6
+tests/cli/run/byte_len.stdout
+  s_cb03bffc9958f2::t_b0c4da640fa19f 1-4
+  s_cb03bffc9958f2::t_06466ac0e613fc 5
+bootstrap/src/query/codegen.rs
+  s_cb03bffc9958f2::t_f24c14b15ff793 1,20-35,37-43,46,70,74,76-79
+bootstrap/src/query/runtime.c
+  s_cb03bffc9958f2::t_f24c14b15ff793 5-9
+README.md
+  s_cb03bffc9958f2::t_06466ac0e613fc 17-18,20-30
+bootstrap/src/syntax/parse.rs
+  s_cb03bffc9958f2::t_ddbde21b16f800 3,29,36-37,39-43,47-64,194,198-203,213,219-222,227-228,236-240,245-248,292-293
+  s_cb03bffc9958f2::t_f24c14b15ff793 16-20,38,44-46,195-197,223-226,241-244
+  s_cb03bffc9958f2::t_80ce0dfbc42522 229-234
+  s_cb03bffc9958f2::t_06466ac0e613fc 235,277-291
+tests/cli/reject/byte_len_argument.shk
+  s_cb03bffc9958f2::t_06466ac0e613fc 1
+tests/cli/reject/invalid_escape.shk
+  s_cb03bffc9958f2::t_06466ac0e613fc 1
+tests/cli/reject/string_add_assign.stderr
+  s_cb03bffc9958f2::t_06466ac0e613fc 1-6
+bootstrap/src/syntax/ast.rs
+  s_cb03bffc9958f2::t_ddbde21b16f800 38-42,153
+tests/cli/reject/string_assignment.shk
+  s_cb03bffc9958f2::t_06466ac0e613fc 1-2
+tests/cli/reject/string_assignment.stderr
+  s_cb03bffc9958f2::t_06466ac0e613fc 1-8
+tests/cli/reject/string_add_assign.shk
+  s_cb03bffc9958f2::t_06466ac0e613fc 1-2
+tests/cli/reject/unterminated_string.shk
+  s_cb03bffc9958f2::t_06466ac0e613fc 1-2
+tests/cli/reject/unterminated_string.stderr
+  s_cb03bffc9958f2::t_06466ac0e613fc 1-6
+tests/cli/run/string_binding.stdout
+  s_cb03bffc9958f2::t_06466ac0e613fc 1-2
+bootstrap/src/query/analyze.rs
+  s_cb03bffc9958f2::t_f24c14b15ff793 11-13,18-42,44,64,107-116,118-120,126,133-151,153,169,183,198,207-215,217-229
+tests/cli/reject/byte_len_receiver.shk
+  s_cb03bffc9958f2::t_06466ac0e613fc 1
+tests/cli/reject/newline_before_method_args.shk
+  s_cb03bffc9958f2::t_80ce0dfbc42522 1-2
+tests/cli/reject/string_add.shk
+  s_cb03bffc9958f2::t_06466ac0e613fc 1
+tests/cli/run/string_binding.shk
+  s_cb03bffc9958f2::t_06466ac0e613fc 1-8
+tests/cli/reject/string_add.stderr
+  s_cb03bffc9958f2::t_06466ac0e613fc 1-6
+bootstrap/src/syntax/lexer.rs
+  s_cb03bffc9958f2::t_ddbde21b16f800 85-86,119-134
+  s_cb03bffc9958f2::t_512754d99ab61b 135-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f2fc1de2299e209a9ce77054b81eaf967a67f3de",
+  "prompts": {},
+  "sessions": {
+    "s_cb03bffc9958f2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298d9-6ec2-7cf0-948b-1890b005edc9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
