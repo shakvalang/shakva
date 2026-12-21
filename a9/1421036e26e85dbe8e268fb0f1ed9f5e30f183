@@ -1,0 +1,58 @@
+tests/emitter/unit.stdout
+  s_7b71551dfefaa3::t_fad1bfc0d9f219 1
+tests/emitter/strings.shk
+  s_7b71551dfefaa3::t_fad1bfc0d9f219 1-5
+tests/emitter/decimal.stdout
+  s_7b71551dfefaa3::t_fad1bfc0d9f219 1-2
+tests/emitter/unit.shk
+  s_7b71551dfefaa3::t_fad1bfc0d9f219 1-3
+tests/emitter/bool_loop.stdout
+  s_7b71551dfefaa3::t_fad1bfc0d9f219 1
+tests/emitter/literal_overflow.stderr
+  s_7b71551dfefaa3::t_ff102710b16f8f 1
+tests/README.md
+  s_7b71551dfefaa3::t_4c845a04d4f493 82-100
+shkc/emit.shk
+  s_7b71551dfefaa3::t_ff102710b16f8f 6,8,14,26,28,33-170,179-180,187,210,215,219,221,229-230,237-238,257
+  s_7b71551dfefaa3::t_661be6d2523251 1-5,7,9-13,15-25,27,29-32,171-178,181-186,188-209,211-214,216-218,220,222-228,231-236,239-256
+tests/emitter/decimal.shk
+  s_7b71551dfefaa3::t_fad1bfc0d9f219 1-2
+docs/bootstrap.md
+  s_7b71551dfefaa3::t_4c845a04d4f493 24-27,141-154
+tests/emitter/bool_loop.shk
+  s_7b71551dfefaa3::t_fad1bfc0d9f219 1-5
+tests/emitter/add_assign_overflow.stderr
+  s_7b71551dfefaa3::t_ff102710b16f8f 1
+tests/emitter/addition_overflow.stderr
+  s_7b71551dfefaa3::t_ff102710b16f8f 1
+tests/emitter/wildcard_overflow.stderr
+  s_7b71551dfefaa3::t_ff102710b16f8f 1
+tests/run.py
+  s_7b71551dfefaa3::t_41bcca78e76402 40,47,94,130,133-137,146-148,195
+  s_7b71551dfefaa3::t_96c0d094460957 15-16,19,22,83,89,103,115-129,131-132,138-145,149-167,171-173,181-182,209
+  s_7b71551dfefaa3::t_3770ce34dc7807 210
+README.md
+  s_7b71551dfefaa3::t_4c845a04d4f493 4-24,52-53
+shkc/check_main.shk
+  s_7b71551dfefaa3::t_9405e6404be377 34
+shkc/driver.shk
+  s_7b71551dfefaa3::t_c78c0168849cce 1-47
+shkc/emit_main.shk
+  s_7b71551dfefaa3::t_a61538efabd089 1-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a91421036e26e85dbe8e268fb0f1ed9f5e30f183",
+  "prompts": {},
+  "sessions": {
+    "s_7b71551dfefaa3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a299d3-6a79-73c0-bffb-a9d2416612b9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
