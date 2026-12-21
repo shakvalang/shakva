@@ -7,7 +7,7 @@
 | 0003 | [Share source files across concurrent readers](0003-shared-source-files.md) | accepted |
 | 0004 | [Use global byte positions in tokens and syntax trees](0004-global-spans.md) | accepted |
 | 0005 | [Test the compiler CLI with Shakva programs and expected output](0005-cli-tests.md) | accepted |
-| 0006 | [Lower checked stage0 expressions to C temporaries](0006-stage0-lowering.md) | proposed |
+| 0006 | [Lower checked stage0 expressions to C temporaries](0006-stage0-lowering.md) | accepted |
 
 ## Adding a decision
 
