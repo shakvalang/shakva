@@ -17,7 +17,12 @@ either type or both.
 
 ## Expressions and evaluation
 
-TBD
+An *expression* describes a computation.
+
+*Evaluation* is the process of carrying out the computation described
+by an expression.
+
+If evaluation completes normally, it produces a value.
 
 ## Variables
 
