@@ -71,6 +71,9 @@ A *scope* is a region of a program in which bindings can be introduced.
 Scopes can be nested. A scope that immediately encloses another scope
 is its *parent scope*.
 
+A binding is *visible* at a point in a program if its name can be
+used there to refer to it.
+
 ## Declarations
 
 TBD
