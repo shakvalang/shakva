@@ -1,5 +1,9 @@
 # Shakva
 
+[The Shakva Specification](spec/src/SUMMARY.md) starts with
+[Basic concepts](spec/src/basic-concepts.md). Run `mdbook serve spec` from
+the repository root to read the specification locally.
+
 The [bootstrap plan](docs/bootstrap.md) tracks progress toward a Shakva
 compiler that can rebuild itself through C. The Rust compiler (stage0)
 can build a Shakva compiler that translates the Fibonacci example to C11.
