@@ -1,0 +1,28 @@
+README.md
+  s_dac5148bac58ef::t_9cd430f356f6ba 3-6
+spec/book.toml
+  s_dac5148bac58ef::t_9cd430f356f6ba 1-4
+spec/src/SUMMARY.md
+  s_dac5148bac58ef::t_9cd430f356f6ba 1-3
+.gitignore
+  s_dac5148bac58ef::t_9cd430f356f6ba 2
+spec/src/basic-concepts.md
+  s_dac5148bac58ef::t_9cd430f356f6ba 1-78,82-85
+  s_dac5148bac58ef::t_38b521f163f3b1 79-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "163344ccdfe2b8327ec1be3ad06ac9ea72cefa2f",
+  "prompts": {},
+  "sessions": {
+    "s_dac5148bac58ef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29df2-5d14-7b20-93fe-2dd629bea762",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
