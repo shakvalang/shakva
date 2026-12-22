@@ -30,18 +30,18 @@ A *side effect* of a function call is an observable change to the
 state of the program or its environment beyond the function's
 explicit outputs.
 
-## Variables
+## Identity and state
 
-A *variable* holds a value that may change over time.
+An *identity* is a value whose creation always produces a distinct value.
 
-Each variable has a distinct *identity* that remains unchanged
-throughout its lifetime.
+The *state* of a program associates identities with values.
 
-Different variables may hold the same value.
+Different identities may be associated with the same value.
 
-*Initialization* gives a variable its initial value.
+*Initialization* establishes an association between an identity and
+its initial value.
 
-An *assignment* replaces the current value of a variable with a new value.
+An *assignment* replaces the value associated with an identity.
 
 ## Copying, moving, borrowing and references
 
@@ -88,18 +88,19 @@ compatibility, regardless of the names used to refer to them.
 
 ## Flow-sensitive typing
 
-The *storage type* of a variable is the set of values it may hold.
-It remains fixed throughout the lifetime of the variable.
+The *storage type* of an identity is the set of values that may be
+associated with it. It remains fixed even as the associated value
+changes.
 
-The *flow type* of a variable at a particular point in a program
-describes the values the variable may hold there, taking into account
-the control flow leading to that point. It is always a subtype of the
-variable's storage type.
+The *flow type* of an identity at a particular point in a program
+describes the values that may be associated with it there, taking
+into account the control flow leading to that point. It is always
+a subtype of the storage type.
 
-For example, suppose a variable can hold an integer or a string.
-In a branch where a test has established that the variable holds an
-integer, it can be used as an integer. Its storage type still permits
-both integers and strings.
+For example, suppose the storage type of an identity permits both
+integers and strings. In a branch where a test has established that
+the current value is an integer, the program can use it as an integer.
+The storage type still permits both integers and strings.
 
 ## Type inference
 
