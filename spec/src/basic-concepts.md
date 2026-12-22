@@ -4,6 +4,8 @@
 
 A *value* is the result of a computation.
 
+Values are immutable.
+
 ## Types
 
 A *type* is a set of possible values. A value may belong to more than
@@ -17,15 +19,50 @@ either type or both.
 
 ## Expressions and evaluation
 
-TBD
+An *expression* describes a computation.
 
-## Variables
+*Evaluation* is the process of carrying out the computation described
+by an expression.
 
-TBD
+If evaluation completes normally, it produces a value.
+
+A *side effect* of a function call is an observable change to the
+state of the program or its environment beyond the function's
+explicit outputs.
+
+## Identity and state
+
+An *identity* is a value whose creation always produces a distinct value.
+
+The *state* of a program associates identities with values.
+
+Different identities may be associated with the same value.
+
+*Initialization* establishes an association between an identity and
+its initial value.
+
+An *assignment* replaces the value associated with an identity.
+
+## Copying, moving, borrowing and references
+
+A *copy* operation creates an independent copy of a value.
+
+A *move* transfers ownership of a value.
+
+A *borrow* grants temporary access to a value without transferring
+ownership.
+
+A *reference* is a value that provides access to another value.
 
 ## Names and bindings
 
-TBD
+A *name* is an identifier.
+
+A *binding* associates a name with an identity. This association
+remains unchanged throughout the lifetime of the binding.
+
+Evaluating a name yields the value currently associated with that
+identity.
 
 ## Scopes
 
@@ -57,18 +94,19 @@ compatibility, regardless of the names used to refer to them.
 
 ## Flow-sensitive typing
 
-The *storage type* of a variable is the set of values it may hold.
-It remains fixed throughout the lifetime of the variable.
+The *storage type* of an identity is the set of values that may be
+associated with it. It remains fixed even as the associated value
+changes.
 
-The *flow type* of a variable at a particular point in a program
-describes the values the variable may hold there, taking into account
-the control flow leading to that point. It is always a subtype of the
-variable's storage type.
+The *flow type* of an identity at a particular point in a program
+describes the values that may be associated with it there, taking
+into account the control flow leading to that point. It is always
+a subtype of the storage type.
 
-For example, suppose a variable can hold an integer or a string.
-In a branch where a test has established that the variable holds an
-integer, it can be used as an integer. Its storage type still permits
-both integers and strings.
+For example, suppose the storage type of an identity permits both
+integers and strings. In a branch where a test has established that
+the current value is an integer, the program can use it as an integer.
+The storage type still permits both integers and strings.
 
 ## Type inference
 
