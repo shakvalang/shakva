@@ -68,6 +68,9 @@ identity.
 
 A *scope* is a region of a program in which bindings can be introduced.
 
+Scopes can be nested. A scope that immediately encloses another scope
+is its *parent scope*.
+
 ## Declarations
 
 TBD
