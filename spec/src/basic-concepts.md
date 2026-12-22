@@ -30,7 +30,7 @@ explicit outputs.
 
 ## Variables
 
-TBD
+A *variable* holds a value that may change over time.
 
 ## Names and bindings
 
