@@ -77,6 +77,9 @@ used there to refer to it.
 A binding *shadows* another binding of the same name if it prevents
 the latter from being visible.
 
+*Name resolution* is the process of determining which binding a use
+of a name refers to.
+
 ## Declarations
 
 TBD
