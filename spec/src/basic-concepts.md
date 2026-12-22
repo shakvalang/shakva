@@ -34,6 +34,11 @@ explicit outputs.
 
 A *variable* holds a value that may change over time.
 
+Each variable has a distinct *identity* that remains unchanged
+throughout its lifetime.
+
+Different variables may hold the same value.
+
 *Initialization* gives a variable its initial value.
 
 An *assignment* replaces the current value of a variable with a new value.
