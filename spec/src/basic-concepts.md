@@ -74,6 +74,9 @@ is its *parent scope*.
 A binding is *visible* at a point in a program if its name can be
 used there to refer to it.
 
+A binding *shadows* another binding of the same name if it prevents
+the latter from being visible.
+
 ## Declarations
 
 TBD
