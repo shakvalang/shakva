@@ -80,6 +80,9 @@ the latter from being visible.
 *Name resolution* is the process of determining which binding a use
 of a name refers to.
 
+Shakva uses *lexical scoping*. The visibility of a binding is
+determined by the lexical structure of the program.
+
 ## Declarations
 
 TBD
