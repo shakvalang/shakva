@@ -32,6 +32,8 @@ explicit outputs.
 
 A *variable* holds a value that may change over time.
 
+An *assignment* replaces the current value of a variable with a new value.
+
 ## Names and bindings
 
 TBD
