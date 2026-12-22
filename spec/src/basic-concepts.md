@@ -56,7 +56,13 @@ A *reference* is a value that provides access to another value.
 
 ## Names and bindings
 
-TBD
+A *name* is an identifier.
+
+A *binding* associates a name with an identity. This association
+remains unchanged throughout the lifetime of the binding.
+
+Evaluating a name yields the value currently associated with that
+identity.
 
 ## Scopes
 
