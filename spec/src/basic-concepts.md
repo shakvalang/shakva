@@ -66,7 +66,7 @@ identity.
 
 ## Scopes
 
-TBD
+A *scope* is a region of a program in which bindings can be introduced.
 
 ## Declarations
 
