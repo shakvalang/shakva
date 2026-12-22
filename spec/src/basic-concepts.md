@@ -36,6 +36,17 @@ A *variable* holds a value that may change over time.
 
 An *assignment* replaces the current value of a variable with a new value.
 
+## Copying, moving, borrowing and references
+
+A *copy* operation creates an independent copy of a value.
+
+A *move* transfers ownership of a value.
+
+A *borrow* grants temporary access to a value without transferring
+ownership.
+
+A *reference* is a value that provides access to another value.
+
 ## Names and bindings
 
 TBD
