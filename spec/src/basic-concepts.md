@@ -24,6 +24,10 @@ by an expression.
 
 If evaluation completes normally, it produces a value.
 
+A *side effect* of a function call is an observable change to the
+state of the program or its environment beyond the function's
+explicit outputs.
+
 ## Variables
 
 TBD
