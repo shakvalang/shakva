@@ -4,6 +4,8 @@
 
 A *value* is the result of a computation.
 
+Values are immutable.
+
 ## Types
 
 A *type* is a set of possible values. A value may belong to more than
