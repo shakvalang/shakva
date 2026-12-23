@@ -69,8 +69,12 @@ sum in advance without changing the phase of the evaluation.
 An *identity* is a value whose creation always produces a distinct value.
 
 The *state* of a program associates identities with values.
-
 Different identities may be associated with the same value.
+
+Compile-time and runtime evaluations have separate states. Each
+identity belongs to exactly one phase, the phase in which it is
+created. Only evaluations in that phase can read or change the value
+associated with the identity.
 
 *Initialization* establishes an association between an identity and
 its initial value.
@@ -158,6 +162,9 @@ to `0` and binds a constant `initial` to the current value of `count`.
 After the function assigns `1` to `count`, evaluating `count` yields
 `1` and evaluating `initial` still yields `0`. The same rules apply
 in either phase.
+
+If the call takes place at compile time, runtime code cannot read
+or modify that call's `count`, even through a reference.
 
 ## Functions
 
