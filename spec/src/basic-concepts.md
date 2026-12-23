@@ -143,6 +143,10 @@ refers to.
 Shakva uses *lexical scoping*. The visibility of a binding site is
 determined by the lexical structure of the program.
 
+Every use of a name must resolve to a visible binding site, even
+in a statically unreachable branch. An unresolved name is a
+compile-time error.
+
 Each evaluation of a name uses a particular binding from the
 resolved site. If the binding is direct, evaluation yields the bound
 value. If the binding uses an identity, evaluation yields the value
@@ -184,9 +188,13 @@ the sum requires the value of `x` before it is available. The same
 error occurs if the definition immediately calls a function that
 returns `x + 1`.
 
-Defining `x` as `if true { 42 } else { x }` passes the availability
-check because the `else` branch is statically unreachable. If the
-condition can be false, the check fails.
+When `x` is defined as `if true { 42 } else { x }`, the use of `x`
+in the `else` branch resolves to the constant being defined. The
+availability check ignores this use because the branch is statically
+unreachable. If the condition can be false, the check fails.
+
+In `if true { 42 } else { unknown }`, name resolution fails if
+no binding site for `unknown` is visible in the `else` branch.
 
 A constant `f` can denote a function that calls `f` recursively.
 Creating the function leaves its body unevaluated. By the time
