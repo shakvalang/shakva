@@ -196,11 +196,16 @@ A function can be bound to a name, passed as an argument, returned
 from a call or stored in a composite value. Functions can be created
 at compile time or at runtime.
 
+A named function definition introduces the function's name as a
+constant bound directly to the function value.
+
 For example, suppose `square` is a named function that returns the
-square of its argument. A function `apply` takes two parameters,
-`f` and `x`, and returns the result of calling `f` with `x`.
-The call `apply(square, 3)` passes `square` as the first argument
-and returns `9`.
+square of its argument. Assigning another function to `square` is
+invalid because `square` is a constant.
+
+Now suppose `apply` takes two parameters, `f` and `x`, and returns
+the result of calling `f` with `x`. The call `apply(square, 3)`
+passes `square` as the first argument and returns `9`.
 
 ## Static typing
 
