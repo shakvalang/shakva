@@ -8,13 +8,19 @@ Values are immutable.
 
 ## Types
 
-A *type* is a set of possible values. A value may belong to more than
-one type.
+A *type* is a compile-time value that describes a set of possible
+values.
 
-A type *A* is a *subtype* of a type *B* if every value of *A* is also
-a value of *B*. In this case, *B* is a *supertype* of *A*.
+A value *belongs to* a type if it is an element of the set described
+by that type. A value may belong to more than one type.
 
-The *union* of two types contains exactly the values that belong to
+Two types are *identical* if and only if they describe the same set
+of values.
+
+A type *A* is a *subtype* of a type *B* if every value that belongs
+to *A* also belongs to *B*. In this case, *B* is a *supertype* of *A*.
+
+The *union* of two types describes the set of values that belong to
 either type or both.
 
 ## Expressions and evaluation
@@ -66,7 +72,22 @@ identity.
 
 ## Scopes
 
-TBD
+A *scope* is a region of a program in which bindings can be introduced.
+
+Scopes can be nested. A scope that immediately encloses another scope
+is its *parent scope*.
+
+A binding is *visible* at a point in a program if its name can be
+used there to refer to it.
+
+A binding *shadows* another binding of the same name if it prevents
+the latter from being visible.
+
+*Name resolution* is the process of determining which binding a use
+of a name refers to.
+
+Shakva uses *lexical scoping*. The visibility of a binding is
+determined by the lexical structure of the program.
 
 ## Declarations
 
@@ -87,16 +108,39 @@ whether each operation is valid for the types of its operands.
 
 The type of an expression describes the values to which it may evaluate.
 
-## Structural typing
+## Structural and nominal types
 
-Shakva is *structurally typed*. The structure of types determines their
-compatibility, regardless of the names used to refer to them.
+A value belongs to a *structural type* if and only if it has the
+structure the type specifies. For example, two independently defined
+structural types that each describe exactly the pairs of integers
+are identical.
+
+Each *nominal type* definition introduces a unique *tag* and specifies
+a *representation*, which is itself a type.
+
+The values of a nominal type are exactly the values of its
+representation tagged with that tag. Each nominal value is distinct
+from the value that represents it. Different tags produce disjoint
+sets of values.
+
+A nominal tag is part of a value's structure. It cannot be ignored
+when determining whether the value belongs to a structural type.
+
+For example, let `Pair` be the structural type of pairs of integers.
+Suppose `Point` and `Size` are separately defined nominal types, both
+represented by `Pair`. The three types are pairwise disjoint. The
+pair (3, 4), the point it represents and the size it represents are
+three distinct values.
+
+If the representation has no values, the nominal type has no values
+either. By the definition of type identity, all such types are
+identical to the empty type.
 
 ## Flow-sensitive typing
 
-The *storage type* of an identity is the set of values that may be
-associated with it. It remains fixed even as the associated value
-changes.
+The *storage type* of an identity describes the set of values that
+may be associated with it. It remains fixed even as the associated
+value changes.
 
 The *flow type* of an identity at a particular point in a program
 describes the values that may be associated with it there, taking
