@@ -144,6 +144,21 @@ the square of its argument. A call with `3` binds `square` to `9`.
 A call with `4` creates a separate binding for `square` with the
 value `16`.
 
+## Variables
+
+A *variable* is a name bound to an identity. Assignment to a variable
+replaces the value associated with that identity. The binding remains
+unchanged.
+
+Variables can be initialized, read and assigned to at compile time
+or at runtime.
+
+For example, suppose a function initializes a local variable `count`
+to `0` and binds a constant `initial` to the current value of `count`.
+After the function assigns `1` to `count`, evaluating `count` yields
+`1` and evaluating `initial` still yields `0`. The same rules apply
+in either phase.
+
 ## Functions
 
 TBD
