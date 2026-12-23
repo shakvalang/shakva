@@ -6,10 +6,13 @@ A *value* is the result of a computation.
 
 Values are immutable.
 
+A *composite value* is made up of other values called its *components*.
+For example, the components of the pair `(3, 4)` are `3` and `4`.
+
 ## Types
 
-A *type* is a compile-time-only value that describes a set of
-possible values.
+A *type* is a [compile-time-only value](#compile-time-and-runtime)
+that describes a set of possible values.
 
 A value *belongs to* a type if it is an element of the set described
 by that type. A value may belong to more than one type.
@@ -37,11 +40,12 @@ An *expression* describes a computation.
 *Evaluation* is the process of carrying out the computation described
 by an expression.
 
-If evaluation completes normally, it produces a value.
+If evaluation completes normally, it produces a value. Evaluation
+can also transfer control elsewhere or continue indefinitely.
 
-A *side effect* of a function call is an observable change to the
-state of the program or its environment beyond the function's
-explicit outputs.
+A *side effect* is an observable change to the state of the program
+or its environment caused by evaluation. For example, an expression
+can write to a file and produce a value.
 
 ## Static and dynamic properties
 
@@ -50,9 +54,10 @@ particular evaluation.
 
 A *dynamic property* describes a particular evaluation.
 
-For example, the number of parameters of a function is a static
-property. The value a parameter receives in a particular call is
-a dynamic property of that call, even at compile time.
+For example, the number of parameters declared by a function
+definition is a static property. The value a parameter receives in
+a particular call is a dynamic property of that call, even at
+compile time.
 
 ## Compile time and runtime
 
@@ -76,9 +81,8 @@ types. If evaluating the expression at compile time yields `42`,
 that integer can be used at runtime. If it yields a type, that
 result is compile-time-only.
 
-A *composite value* is made up of other values called its *components*.
-If any component is a compile-time-only value, the entire composite
-value is compile-time-only. This rule applies recursively.
+A composite value can exist in a phase only if all its components
+can exist in that phase. This rule applies recursively.
 
 For example, suppose `T` is a type. The pair `(42, T)` can exist
 only at compile time because one of its components is a type.
@@ -91,8 +95,9 @@ An *identity* is an entity in the semantic model that serves as a key
 in the program's state. Identities and values are disjoint categories.
 Each new identity is distinct from all previously created identities.
 
-The *state* of a program associates identities with values.
-Different identities may be associated with the same value.
+The *state* of a program associates each identity with at most one
+value at a time. Different identities may be associated with the
+same value.
 
 Compile-time and runtime evaluations have separate states. Each
 identity belongs to exactly one phase, the phase in which it is
@@ -104,14 +109,7 @@ its initial value.
 
 An *assignment* replaces the value associated with an identity.
 
-## Copying, moving, borrowing and references
-
-A *copy* operation creates an independent copy of a value.
-
-A *move* transfers ownership of a value.
-
-A *borrow* grants temporary access to a value without transferring
-ownership.
+## References
 
 A *reference* is a value that refers to a particular identity and
 provides access to the value currently associated with it. The
@@ -132,7 +130,8 @@ through which the value is accessed. In either case, the association
 remains fixed for the lifetime of the binding.
 
 A single binding site can give rise to multiple bindings during
-evaluation.
+evaluation. The *lexical environment* of a particular evaluation
+determines which binding it uses for each site.
 
 ## Scopes
 
@@ -147,23 +146,19 @@ introduces can be used there to refer to that site.
 A binding site *shadows* another site that introduces the same name
 if it prevents the other site from being visible.
 
-*Name resolution* determines which binding site a use of a name
-refers to.
+*Name resolution* determines which visible binding site a use of
+a name refers to.
 
 Shakva uses *lexical scoping*. The visibility of a binding site is
 determined by the lexical structure of the program.
 
-Every use of a name must resolve to a visible binding site.
-An unresolved name is a compile-time error.
+To evaluate a name, look up its resolved site in the lexical
+environment. A direct binding yields the bound value. A binding to
+an identity yields the value currently associated with that identity.
 
-Each evaluation of a name uses a particular binding from the
-resolved site. If the binding is direct, evaluation yields the bound
-value. If the binding uses an identity, evaluation yields the value
-currently associated with that identity.
-
-For example, a function parameter introduces a name at one binding
-site. A use of that parameter in the function body always resolves
-to the same site. Each call creates its own binding for the parameter.
+For example, in a function that takes a parameter `x` and returns
+`x`, the use of `x` always resolves to the same parameter site.
+Each call creates its own binding for that site.
 
 ## Constants
 
@@ -173,7 +168,6 @@ Assignment to a constant is invalid. Every evaluation of the name
 through the same binding yields the same value.
 
 The value of a constant may be computed at compile time or at runtime.
-It becomes *available* once the binding has been established.
 
 For example, two calls to the same function can bind a local
 constant to different values. Each binding retains its own value.
@@ -184,8 +178,8 @@ A *variable* is a name bound to an identity. Assignment to a variable
 replaces the value associated with that identity. The binding remains
 unchanged.
 
-Variables can be initialized, read and assigned to at compile time
-or at runtime.
+A variable can belong to either phase. Initialization, reads and
+assignments all take place in the phase of its identity.
 
 For example, suppose `count` is a variable initialized to `0` and
 `initial` is a constant bound to its initial value. After assigning
@@ -219,16 +213,17 @@ function to `square` is invalid because `square` is a constant.
 
 ## Static typing
 
-Shakva is *statically typed*. The compiler checks at compile time
-whether each operation is valid for the types of its operands.
+Shakva is *statically typed*. Type checking determines at compile
+time whether an operation is valid for the types of its operands.
 
-The type of an expression describes the values it may produce on
-normal completion. If the language's control flow rules establish
-that an expression cannot complete normally, it has the empty type.
-If an expression of the unit type completes normally, it yields `()`.
+If an expression has static type *T*, every value it produces on
+normal completion belongs to *T*. The expression need not be able
+to produce every value of *T*.
 
-See [Static checks and control flow](static-checks-and-control-flow.md)
-for the rules governing constant availability and conditional expressions.
+An expression of the empty type cannot complete normally because
+there is no value it could produce. If an expression of the unit
+type completes normally, it yields `()`. Having the unit type does
+not guarantee termination.
 
 ## Structural and nominal types
 
@@ -245,20 +240,21 @@ representation tagged with that tag. Each nominal value is distinct
 from the value that represents it. Different tags produce disjoint
 sets of values.
 
-A nominal tag is part of a value's structure. It cannot be ignored
-when determining whether the value belongs to a structural type.
+The underlying value is a component of the nominal value. The tag
+is part of the nominal value's structure. It cannot be ignored when
+determining whether the value belongs to a structural type.
 
 For example, let `Pair` be the structural type of pairs of integers.
 Suppose `Point` and `Size` are separately defined nominal types, both
 represented by `Pair`. The three types are pairwise disjoint. The
-pair (3, 4), the point it represents and the size it represents are
+pair `(3, 4)`, the point it represents and the size it represents are
 three distinct values.
 
 If the representation has no values, the nominal type has no values
 either. All such types describe the empty set and are therefore
 identical to the empty type.
 
-## Flow-sensitive typing
+## Storage types and flow types
 
 The *storage type* of an identity describes the set of values that
 may be associated with it. It remains fixed even as the associated
@@ -269,17 +265,8 @@ describes the values that may be associated with it there, taking
 into account the control flow leading to that point. It is always
 a subtype of the storage type.
 
-For example, suppose the storage type of an identity permits both
-integers and strings. In a branch where a test has established that
-the current value is an integer, the program can use it as an integer.
-The storage type still permits both integers and strings.
-
-## Type inference
-
-Shakva supports *type inference*. The compiler can infer constraints
-on the types of function parameters from the operations in the function
-body.
-
-For example, if a function returns the sum of its two parameters,
-addition must be defined for that pair of types. The compiler can
-infer the function's return type from the result type of addition.
+For example, suppose the storage type of a variable's identity
+permits integers and strings. At a point where its flow type permits
+only integers, reading the variable yields an integer. Assigning a
+string changes the value. The flow type immediately after that
+assignment must include the string. The storage type stays the same.
