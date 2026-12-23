@@ -84,6 +84,10 @@ The type `float` contains exactly the values representable in the
 IEEE 754 binary64 format. This format supports normal and subnormal
 numbers, signed zeros, signed infinities and NaNs (Not a Number).
 
+Positive zero and negative zero are distinct `float` values.
+Their singleton types {+0.0} and {−0.0} are therefore disjoint,
+even though IEEE 754 numerical comparisons treat the zeros as equal.
+
 The types `float` and `int` are disjoint.
 For example, the integer `42` and the floating-point value `42.0`
 are distinct values even though they represent the same number.
