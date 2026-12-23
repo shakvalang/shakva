@@ -96,3 +96,13 @@ when it decodes them as a `float`.
 The types `float` and `int` are disjoint.
 For example, the integer `42` and the floating-point value `42.0`
 are distinct values even though they represent the same number.
+
+## Strings
+
+The values of the string type `str` are exactly the finite sequences of
+[Unicode scalar values](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#D76),
+including the empty sequence.
+
+A Unicode scalar value is a Unicode code point outside the surrogate
+range U+D800 through U+DFFF. The encoding used to store a string
+does not affect its value.
