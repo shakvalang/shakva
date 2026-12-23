@@ -151,10 +151,13 @@ A record satisfies these requirements if it has all the required
 fields and the value at each required index or name belongs to the
 corresponding type.
 
-The *closed* form admits exactly the records that satisfy the
-requirements and have no additional fields. The *open* form admits
-all records that satisfy the requirements, including those with
-additional positional or named fields.
+Record types are *closed* by default. The closed form admits exactly
+the records that satisfy the requirements and have no additional
+fields.
+
+The *open* form must be specified explicitly. It admits all records
+that satisfy the requirements, including those with additional
+positional or named fields.
 
 For example, consider a record with just two named fields, `x` holding
 `3` and `y` holding `4`. Its membership depends on the fields required
