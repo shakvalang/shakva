@@ -47,6 +47,11 @@ For example, the number of parameters of a function is a static
 property. The value a parameter receives in a particular call is
 a dynamic property of that call.
 
+A branch is *statically unreachable* if the language's rules for
+control flow establish that evaluation cannot enter it. All other
+branches are considered reachable. Optimizations cannot change
+this classification.
+
 ## Compile time and runtime
 
 Shakva distinguishes two semantic phases. *Compile time* covers
@@ -175,13 +180,9 @@ unless shadowed. The constant's value becomes *available* once the
 binding has been established.
 
 The compiler must verify that a constant's value will be available
-whenever its name is evaluated. Failure to establish availability
-is a compile-time error.
-
-A branch is *statically unreachable* if the language's rules for
-control flow establish that evaluation cannot enter it. The
-availability check ignores uses in such branches. Optimizations
-cannot change which branches qualify.
+whenever its name is evaluated. This check ignores uses in statically
+unreachable branches. Failure to establish availability is a
+compile-time error.
 
 For example, defining `x` as `x + 1` is invalid because computing
 the sum requires the value of `x` before it is available. The same
@@ -253,6 +254,12 @@ For example, suppose `square` accepts only integers. The expression
 because the argument to `square` is a string.
 
 The type of an expression describes the values to which it may evaluate.
+The inferred type of a conditional expression is the union of the
+result types of its reachable branches.
+
+For example, both branches of `if true { 42 } else { 'hello' }` are
+well-typed. The `else` branch is statically unreachable, so the
+expression has the same inferred type as `42`.
 
 ## Structural and nominal types
 
