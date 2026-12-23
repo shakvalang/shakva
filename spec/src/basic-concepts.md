@@ -245,6 +245,12 @@ passes `square` as the first argument and returns `9`.
 
 Shakva is *statically typed*. The compiler checks at compile time
 whether each operation is valid for the types of its operands.
+Every branch must be well-typed, including statically unreachable
+branches.
+
+For example, suppose `square` accepts only integers. The expression
+`if true { 42 } else { square('hello') }` is a compile-time error
+because the argument to `square` is a string.
 
 The type of an expression describes the values to which it may evaluate.
 
