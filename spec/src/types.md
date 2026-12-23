@@ -77,3 +77,9 @@ The language imposes no fixed limit on their bit width.
 
 For example, 2⁶⁴ belongs to `int` even though it exceeds the largest
 unsigned 64-bit integer.
+
+## Floating-point values
+
+The floating-point type `float` is disjoint from `int`.
+For example, the integer `42` and the floating-point value `42.0`
+are distinct values even though they represent the same number.
