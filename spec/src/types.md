@@ -80,13 +80,18 @@ unsigned 64-bit integer.
 
 ## Floating-point values
 
-The type `float` contains exactly the values representable in the
-IEEE 754 binary64 format. This format supports normal and subnormal
-numbers, signed zeros, signed infinities and NaNs (Not a Number).
+The type `float` contains all normal and subnormal numbers, both
+signed zeros and both infinities of the IEEE 754 binary64 format,
+and a single NaN (Not a Number) value.
 
 Positive zero and negative zero are distinct `float` values.
 Their singleton types {+0.0} and {−0.0} are therefore disjoint,
 even though IEEE 754 numerical comparisons treat the zeros as equal.
+
+All binary64 NaN encodings denote the same `float` value. The value
+alone cannot identify the original encoding. A program can preserve
+the exact encoding by retaining the original eight bytes separately
+when it decodes them as a `float`.
 
 The types `float` and `int` are disjoint.
 For example, the integer `42` and the floating-point value `42.0`
