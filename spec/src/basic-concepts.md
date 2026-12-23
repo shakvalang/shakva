@@ -52,12 +52,7 @@ A *dynamic property* describes a particular evaluation.
 
 For example, the number of parameters of a function is a static
 property. The value a parameter receives in a particular call is
-a dynamic property of that call.
-
-A branch is *statically unreachable* if the language's rules for
-control flow establish that evaluation cannot enter it. All other
-branches are considered reachable. Optimizations cannot change
-this classification.
+a dynamic property of that call, even at compile time.
 
 ## Compile time and runtime
 
@@ -66,15 +61,11 @@ checking the program and performing the computations required by
 the language to prepare it for execution. *Runtime* covers the
 execution of the program.
 
-Evaluation can take place in either phase. For example, the value
-a parameter receives in a call is a dynamic property even when the
-call takes place at compile time.
-
-The language rules determine the phase of each evaluation. An
-implementation may choose when to perform the computation as long
-as it preserves the specified behavior. For example, suppose
-`2 + 3` is evaluated at runtime. An implementation may compute the
-sum in advance without changing the phase of the evaluation.
+Evaluation can take place in either phase. The language rules
+determine the phase of each evaluation. An implementation may
+choose when to perform the computation as long as it preserves
+the specified behavior. For example, precomputing the sum `2 + 3`
+leaves the phase of the evaluation unchanged.
 
 A *compile-time-only value* can exist only at compile time.
 This is a property of the value itself, independent of the static
@@ -162,9 +153,8 @@ refers to.
 Shakva uses *lexical scoping*. The visibility of a binding site is
 determined by the lexical structure of the program.
 
-Every use of a name must resolve to a visible binding site, even
-in a statically unreachable branch. An unresolved name is a
-compile-time error.
+Every use of a name must resolve to a visible binding site.
+An unresolved name is a compile-time error.
 
 Each evaluation of a name uses a particular binding from the
 resolved site. If the binding is direct, evaluation yields the bound
@@ -179,42 +169,14 @@ to the same site. Each call creates its own binding for the parameter.
 
 A *constant* is a name bound directly to a value. A constant has no
 identity of its own, so a reference cannot target the constant itself.
-Assignment to a constant is invalid.
-Every evaluation of the name through the same binding yields the
-same value.
+Assignment to a constant is invalid. Every evaluation of the name
+through the same binding yields the same value.
 
 The value of a constant may be computed at compile time or at runtime.
+It becomes *available* once the binding has been established.
 
-For example, suppose a function binds a local constant `square` to
-the square of its argument. A call with `3` binds `square` to `9`.
-A call with `4` creates a separate binding for `square` with the
-value `16`.
-
-The binding site of a constant is visible within its own definition
-unless shadowed. The constant's value becomes *available* once the
-binding has been established.
-
-The compiler must verify that a constant's value will be available
-whenever its name is evaluated. This check ignores uses in statically
-unreachable branches. Failure to establish availability is a
-compile-time error.
-
-For example, defining `x` as `x + 1` is invalid because computing
-the sum requires the value of `x` before it is available. The same
-error occurs if the definition immediately calls a function that
-returns `x + 1`.
-
-When `x` is defined as `if true { 42 } else { x }`, the use of `x`
-in the `else` branch resolves to the constant being defined. The
-availability check ignores this use because the branch is statically
-unreachable. If the condition can be false, the check fails.
-
-In `if true { 42 } else { unknown }`, name resolution fails if
-no binding site for `unknown` is visible in the `else` branch.
-
-A constant `f` can denote a function that calls `f` recursively.
-Creating the function leaves its body unevaluated. By the time
-the recursive call reads `f`, the binding has been established.
+For example, two calls to the same function can bind a local
+constant to different values. Each binding retains its own value.
 
 ## Variables
 
@@ -225,20 +187,15 @@ unchanged.
 Variables can be initialized, read and assigned to at compile time
 or at runtime.
 
-For example, suppose a function initializes a local variable `count`
-to `0` and binds a constant `initial` to the current value of `count`.
-After the function assigns `1` to `count`, evaluating `count` yields
-`1` and evaluating `initial` still yields `0`. The same rules apply
-in either phase.
+For example, suppose `count` is a variable initialized to `0` and
+`initial` is a constant bound to its initial value. After assigning
+`1` to `count`, reading `count` yields `1` and reading `initial` still
+yields `0`.
 
-Suppose a constant `r` holds a reference to `count`. Evaluating `r`
-yields the same reference throughout the binding's lifetime. Reading
-through that reference yields the current value of `count`.
-
-If the call takes place at compile time, the reference held by `r`
-is a compile-time-only value. The pair `(initial, r)` is therefore
-also compile-time-only. The integer value of `initial` can still
-be used at runtime.
+A constant `r` can hold a reference to `count`. Reading through
+`r` yields the current value of `count`. If the identity of `count`
+belongs to compile time, both the reference and the pair
+`(initial, r)` are compile-time-only values.
 
 ## Functions
 
@@ -255,42 +212,23 @@ at compile time or at runtime.
 A named function definition introduces the function's name as a
 constant bound directly to the function value.
 
-For example, suppose `square` is a named function that returns the
-square of its argument. Assigning another function to `square` is
-invalid because `square` is a constant.
-
-Now suppose `apply` takes two parameters, `f` and `x`, and returns
-the result of calling `f` with `x`. The call `apply(square, 3)`
-passes `square` as the first argument and returns `9`.
+For example, suppose the named function `square` returns the square
+of its argument and `apply(f, x)` calls `f` with `x` and returns
+the result. Then `apply(square, 3)` returns `9`. Assigning another
+function to `square` is invalid because `square` is a constant.
 
 ## Static typing
 
 Shakva is *statically typed*. The compiler checks at compile time
 whether each operation is valid for the types of its operands.
-Every branch must be well-typed, including statically unreachable
-branches.
-
-For example, suppose `square` accepts only integers. The expression
-`if true { 42 } else { square('hello') }` is a compile-time error
-because the argument to `square` is a string.
 
 The type of an expression describes the values it may produce on
 normal completion. If the language's control flow rules establish
 that an expression cannot complete normally, it has the empty type.
 If an expression of the unit type completes normally, it yields `()`.
 
-The inferred type of a conditional expression is the union of the
-result types of its reachable branches.
-
-For example, both branches of `if true { 42 } else { 'hello' }` are
-well-typed. The `else` branch is statically unreachable, so the
-expression has the same inferred type as `42`.
-
-Now suppose both branches of `if condition { 42 } else { return 0 }`
-are reachable. The expression `return 0` returns `0` from the enclosing
-function and has the empty type. It contributes no values to the
-result of the conditional, so the conditional again has the same
-inferred type as `42`.
+See [Static checks and control flow](static-checks-and-control-flow.md)
+for the rules governing constant availability and conditional expressions.
 
 ## Structural and nominal types
 
