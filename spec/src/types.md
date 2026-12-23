@@ -182,8 +182,8 @@ the type of all records.
 
 A closed record type is the Cartesian product of its field types
 restricted to combinations whose values can all exist in a common
-phase. A *tuple type* is a closed record type with only positional
-fields.
+phase. A *fixed-length tuple type* is a closed record type with only
+positional fields.
 
 For example, the four pairs in (`bool`, `bool`) are `(true, true)`,
 `(true, false)`, `(false, true)` and `(false, false)`.
@@ -231,3 +231,30 @@ of *B*, then L(*A*) is a subtype of L(*B*).
 A list can contain elements of different types. For example,
 `(3, true)` belongs to L(`int` ∪ `bool`) but belongs to neither
 L(`int`) nor L(`bool`).
+
+### Variadic tuple types
+
+A *variadic tuple type* specifies a fixed sequence of required
+element types and a type for each remaining element. A tuple belongs
+to the type if it has all the required elements, each belongs to its
+specified type, and every remaining element belongs to the *tail
+element type*. The tail may be empty.
+
+In mathematical notation, we write … before the tail element type.
+For example, (`bool`, …`int`) contains `(true,)`, `(false, 3)` and
+`(true, 3, 4)`. It excludes `()` because the first element is
+required and `(true, false)` because the second element must be an
+integer.
+
+All elements, including those in the tail, must be able to exist in
+a common [phase](basic-concepts.md#compile-time-and-runtime).
+Only positional fields are allowed. For example, (`bool`, …⊤)
+excludes records with named fields even though the corresponding
+[open record type](#record-types) permits them.
+
+With no required elements, (…*T*) is identical to L(*T*).
+With one required element of type *T*, (*T*, …*T*) is identical
+to L(*T*) ∖ *U*, where *U* is the unit type.
+
+If the tail element type is ⊥, the tail must be empty. For example,
+(`bool`, `int`, …⊥) is identical to (`bool`, `int`).
