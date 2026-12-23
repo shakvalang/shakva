@@ -15,6 +15,7 @@ A *type* is a set of values. A value *belongs to* a type if it is
 an element of that set. A value may belong to more than one type.
 
 Two types are *identical* if and only if they contain the same values.
+The way a type is constructed does not affect its identity.
 
 A type *A* is a *subtype* of a type *B* if every value that belongs
 to *A* also belongs to *B*. In this case, *B* is a *supertype* of *A*.

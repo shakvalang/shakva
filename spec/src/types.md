@@ -50,6 +50,8 @@ The type 𝒯 contains exactly the [type values](basic-concepts.md#type-values).
 If a type value represents 𝒯, that value itself belongs to 𝒯.
 
 A value belongs to ℛ if and only if it can exist at runtime.
+Every Boolean, integer, floating-point and string value can exist
+both at compile time and at runtime.
 For example, the integer `42` belongs to ℛ even when computed at
 compile time. The complement ¬ℛ contains exactly the
 [compile-time-only values](basic-concepts.md#compile-time-and-runtime).
