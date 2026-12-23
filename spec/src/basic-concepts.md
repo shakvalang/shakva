@@ -8,8 +8,8 @@ Values are immutable.
 
 ## Types
 
-A *type* is a set of possible values. A value may belong to more than
-one type.
+A *type* is a compile-time value that describes a set of possible
+values. A value may belong to more than one type.
 
 Two types are *identical* if and only if they contain exactly the
 same values.
