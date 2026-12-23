@@ -64,34 +64,40 @@ A *reference* is a value that provides access to another value.
 
 A *name* is an identifier.
 
+A *binding site* is a place in a program where a name is introduced.
+
 A *binding* associates a name with an identity. This association
 remains unchanged throughout the lifetime of the binding.
 
-Evaluating a name yields the value currently associated with that
-identity.
+A single binding site can give rise to multiple bindings during
+evaluation.
 
 ## Scopes
 
-A *scope* is a region of a program in which bindings can be introduced.
+A *scope* is a region of a program in which names can be introduced.
 
 Scopes can be nested. A scope that immediately encloses another scope
 is its *parent scope*.
 
-A binding is *visible* at a point in a program if its name can be
-used there to refer to it.
+A binding site is *visible* at a point in a program if the name it
+introduces can be used there to refer to that site.
 
-A binding *shadows* another binding of the same name if it prevents
-the latter from being visible.
+A binding site *shadows* another site that introduces the same name
+if it prevents the other site from being visible.
 
-*Name resolution* is the process of determining which binding a use
-of a name refers to.
+*Name resolution* determines which binding site a use of a name
+refers to.
 
-Shakva uses *lexical scoping*. The visibility of a binding is
+Shakva uses *lexical scoping*. The visibility of a binding site is
 determined by the lexical structure of the program.
 
-## Declarations
+Each evaluation of a name uses a particular binding from the
+resolved site. It yields the value currently associated with the
+identity to which that binding maps the name.
 
-TBD
+For example, a function parameter introduces a name at one binding
+site. A use of that parameter in the function body always resolves
+to the same site. Each call creates its own binding for the parameter.
 
 ## Constants
 
