@@ -166,6 +166,23 @@ the square of its argument. A call with `3` binds `square` to `9`.
 A call with `4` creates a separate binding for `square` with the
 value `16`.
 
+The binding site of a constant is visible within its own definition
+unless shadowed. The constant's value becomes *available* once the
+binding has been established.
+
+For each use of a constant, the compiler must verify that the
+corresponding value will be available when the use is evaluated.
+Failure to establish this guarantee is a compile-time error.
+
+For example, defining `x` as `x + 1` is invalid because computing
+the sum requires the value of `x` before it is available. The same
+error occurs if the definition immediately calls a function that
+returns `x + 1`.
+
+A constant `f` can denote a function that calls `f` recursively.
+Creating the function leaves its body unevaluated. By the time
+the recursive call reads `f`, the binding has been established.
+
 ## Variables
 
 A *variable* is a name bound to an identity. Assignment to a variable
