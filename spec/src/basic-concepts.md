@@ -72,6 +72,8 @@ choose when to perform the computation as long as it preserves
 the specified behavior. For example, precomputing the sum `2 + 3`
 leaves the phase of the evaluation unchanged.
 
+Every value can exist in at least one of the two phases.
+
 A *compile-time-only value* can exist only at compile time.
 This is a property of the value itself, independent of the static
 type of the expression that yields it.

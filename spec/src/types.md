@@ -121,20 +121,34 @@ A *tuple* is a composite value with a finite, ordered sequence of
 components. Two tuples are identical if and only if they have the
 same number of components and the same value at each position.
 
-A *tuple type* is the Cartesian product of its component types.
-For a product of *n* types, its values are exactly the tuples of
-*n* components in which each component belongs to the corresponding
-type.
+A *tuple type* is the Cartesian product of its component types
+restricted to combinations whose values can all exist in a common
+[phase](basic-concepts.md#compile-time-and-runtime). A tuple can
+exist in a given phase if and only if all its components can exist
+in that phase.
+
+A tuple belongs to a tuple type if and only if it has exactly as many
+components as the type specifies and each component belongs to the
+type at its position.
 
 For example, the four pairs in (`bool`, `bool`) are `(true, true)`,
 `(true, false)`, `(false, true)` and `(false, false)`.
 
 The product of zero types contains only the empty tuple `()` and is
 therefore identical to the [unit type](basic-concepts.md#types).
-If any component type is empty, the entire product is empty.
+If any component type is empty, the tuple type is empty.
+
+A tuple type can also be empty when all its component types are
+nonempty. Suppose `r` is a [reference](basic-concepts.md#references)
+to a runtime identity. The type `int` can exist only at compile time
+and `r` only at runtime. No phase admits the pair `(int, r)`, so
+({int}, {*r*}) is identical to ⊥.
+
+The restriction applies to each combination of values. For example,
+({int} ∪ {42}, {*r*}) contains exactly one pair, `(42, r)`.
 
 Tuple types are covariant in each component. Replacing a component
 type with a supertype produces a supertype of the original tuple type.
 
-The product distributes over unions in each position. For example,
+Tuple types distribute over unions in each position. For example,
 (*A* ∪ *B*, *C*) is identical to (*A*, *C*) ∪ (*B*, *C*).
