@@ -96,7 +96,9 @@ that can be used at runtime.
 
 ## Identity and state
 
-An *identity* is a value whose creation always produces a distinct value.
+An *identity* is an entity in the semantic model that serves as a key
+in the program's state. Identities and values are disjoint categories.
+Each new identity is distinct from all previously created identities.
 
 The *state* of a program associates identities with values.
 Different identities may be associated with the same value.
@@ -303,7 +305,7 @@ pair (3, 4), the point it represents and the size it represents are
 three distinct values.
 
 If the representation has no values, the nominal type has no values
-either. By the definition of type identity, all such types are
+either. All such types describe the empty set and are therefore
 identical to the empty type.
 
 ## Flow-sensitive typing
