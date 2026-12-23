@@ -64,6 +64,17 @@ as it preserves the specified behavior. For example, suppose
 `2 + 3` is evaluated at runtime. An implementation may compute the
 sum in advance without changing the phase of the evaluation.
 
+A *compile-time-only value* can exist only at compile time.
+
+A *composite value* is made up of other values called its *components*.
+If any component is a compile-time-only value, the entire composite
+value is compile-time-only. This rule applies recursively.
+
+For example, suppose `T` is a type. The pair `(42, T)` can exist
+only at compile time because one of its components is a type.
+Extracting `42` from the pair at compile time yields an integer
+that can be used at runtime.
+
 ## Identity and state
 
 An *identity* is a value whose creation always produces a distinct value.
