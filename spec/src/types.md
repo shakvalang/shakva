@@ -42,3 +42,22 @@ singleton type of `()`.
 Types are themselves values, so they too have singleton types.
 The only value of {42} is the integer `42`. The only value of
 {{42}} is the type {42}. These two singleton types are disjoint.
+
+## The type of all types and the type of runtime values
+
+A value belongs to 𝒯 if and only if it is a type. In particular,
+𝒯 itself belongs to 𝒯.
+
+A value belongs to ℛ if and only if it can exist at runtime.
+For example, the integer `42` belongs to ℛ even when computed at
+compile time. The complement ¬ℛ contains exactly the
+[compile-time-only values](basic-concepts.md#compile-time-and-runtime).
+
+Every type is a compile-time-only value, so 𝒯 ∩ ℛ is identical to ⊥.
+For example, the singleton type {42} belongs to 𝒯 and is a subtype
+of ℛ because its only value, `42`, belongs to ℛ.
+
+The union 𝒯 ∪ ℛ is a proper subtype of ⊤. For example, let `int` be
+the type of integers. The pair `(42, int)` belongs to neither 𝒯 nor ℛ.
+The pair is a tuple, and its second component, `int`, prevents it
+from existing at runtime.
