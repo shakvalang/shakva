@@ -123,10 +123,14 @@ representation tagged with that tag. Each nominal value is distinct
 from the value that represents it. Different tags produce disjoint
 sets of values.
 
-For example, suppose `Point` and `Size` are separately defined nominal
-types, both represented by pairs of integers. The pair (3, 4), the
-point it represents and the size it represents are three distinct
-values.
+A nominal tag is part of a value's structure. It cannot be ignored
+when determining whether the value belongs to a structural type.
+
+For example, let `Pair` be the structural type of pairs of integers.
+Suppose `Point` and `Size` are separately defined nominal types, both
+represented by `Pair`. The three types are pairwise disjoint. The
+pair (3, 4), the point it represents and the size it represents are
+three distinct values.
 
 If the representation has no values, the nominal type has no values
 either. By the definition of type identity, all such types are
