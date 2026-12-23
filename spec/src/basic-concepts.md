@@ -126,6 +126,9 @@ A *reference* is a value that refers to a particular identity and
 provides access to the value currently associated with it. The
 reference continues to refer to the same identity across assignments.
 
+A reference can exist only in the phase to which its target identity
+belongs.
+
 ## Names and bindings
 
 A *name* is an identifier.
@@ -232,8 +235,10 @@ Suppose a constant `r` holds a reference to `count`. Evaluating `r`
 yields the same reference throughout the binding's lifetime. Reading
 through that reference yields the current value of `count`.
 
-If the call takes place at compile time, runtime code cannot read
-or modify that call's `count`, even through a reference.
+If the call takes place at compile time, the reference held by `r`
+is a compile-time-only value. The pair `(initial, r)` is therefore
+also compile-time-only. The integer value of `initial` can still
+be used at runtime.
 
 ## Functions
 
