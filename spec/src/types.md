@@ -27,3 +27,18 @@ For example, let *U* be the unit type and *P* the type of pairs of
 integers. The complement ¬*U* contains every value except `()`,
 including both `3` and `(3, 4)`. The difference (*P* ∪ *U*) ∖ *U*
 is identical to *P*. It contains `(3, 4)` and excludes `3`.
+
+## Singleton types
+
+For every value *v*, there is a *singleton type* whose only value
+is *v*. We write this type as {*v*} in mathematical notation.
+
+A value *v* belongs to a type *T* if and only if {*v*} is a subtype
+of *T*. Thus {*v*} is the smallest type to which *v* belongs.
+
+For example, the [unit type](basic-concepts.md#types) is the
+singleton type of `()`.
+
+Types are themselves values, so they too have singleton types.
+The only value of {42} is the integer `42`. The only value of
+{{42}} is the type {42}. These two singleton types are disjoint.
