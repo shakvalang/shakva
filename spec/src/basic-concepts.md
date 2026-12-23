@@ -108,10 +108,27 @@ whether each operation is valid for the types of its operands.
 
 The type of an expression describes the values to which it may evaluate.
 
-## Structural typing
+## Structural and nominal types
 
-Shakva is *structurally typed*. The structure of types determines their
-compatibility, regardless of the names used to refer to them.
+A value belongs to a *structural type* if and only if it has the
+structure the type specifies. For example, two independently defined
+structural types that each describe exactly the pairs of integers
+are identical.
+
+A *nominal type* has a *representation*, which is itself a type.
+The values of the nominal type correspond one-to-one with the values
+of its representation. Each nominal value is distinct from the value
+that represents it. Separate nominal type definitions introduce
+disjoint sets of values even when they use the same representation.
+
+For example, suppose `Point` and `Size` are separately defined nominal
+types, both represented by pairs of integers. The pair (3, 4), the
+point it represents and the size it represents are three distinct
+values.
+
+If the representation has no values, the nominal type has no values
+either. By the definition of type identity, all such types are
+identical to the empty type.
 
 ## Flow-sensitive typing
 
