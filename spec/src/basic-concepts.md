@@ -9,15 +9,18 @@ Values are immutable.
 ## Types
 
 A *type* is a compile-time value that describes a set of possible
-values. A value may belong to more than one type.
+values.
 
-Two types are *identical* if and only if they contain exactly the
-same values.
+A value *belongs to* a type if it is an element of the set described
+by that type. A value may belong to more than one type.
 
-A type *A* is a *subtype* of a type *B* if every value of *A* is also
-a value of *B*. In this case, *B* is a *supertype* of *A*.
+Two types are *identical* if and only if they describe the same set
+of values.
 
-The *union* of two types contains exactly the values that belong to
+A type *A* is a *subtype* of a type *B* if every value that belongs
+to *A* also belongs to *B*. In this case, *B* is a *supertype* of *A*.
+
+The *union* of two types describes the set of values that belong to
 either type or both.
 
 ## Expressions and evaluation
