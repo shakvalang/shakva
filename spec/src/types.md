@@ -207,3 +207,27 @@ with a supertype produces a supertype of the original record type.
 
 Record types distribute over unions in each field. For example,
 (*A* ∪ *B*, *C*) is identical to (*A*, *C*) ∪ (*B*, *C*).
+
+## List types
+
+A *list* is a [tuple](#tuples). Its elements are its positional
+fields, and its length is the number of those fields.
+
+For any type *T*, the *list type* L(*T*) contains exactly the tuples
+of any finite length whose elements all belong to *T*. We use L(*T*)
+as mathematical notation. L(⊤) is the type of all tuples.
+
+For example, the pair `(3, 4)` belongs to both (`int`, `int`) and
+L(`int`). Every list of integers of length two is a pair of integers,
+even when its length becomes known only at runtime.
+
+The empty tuple `()` belongs to every list type. It is the only
+tuple whose elements all belong to ⊥, so L(⊥) is identical to the
+[unit type](basic-concepts.md#types).
+
+List types are covariant in their element type. If *A* is a subtype
+of *B*, then L(*A*) is a subtype of L(*B*).
+
+A list can contain elements of different types. For example,
+`(3, true)` belongs to L(`int` ∪ `bool`) but belongs to neither
+L(`int`) nor L(`bool`).
