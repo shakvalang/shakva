@@ -104,9 +104,15 @@ are distinct values even though they represent the same number.
 
 ## Strings
 
-The values of the string type `str` are exactly the finite sequences of
-[Unicode scalar values](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#D76),
-including the empty sequence.
+Each value of the string type `str` has a finite sequence of
+[Unicode scalar values](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#D76).
+Every such sequence, including the empty sequence, determines exactly
+one string.
+
+Strings and [records](#records) are disjoint categories of values.
+Since every [list](#list-types) is a tuple, `str` is disjoint from
+every list type. In particular, the empty string is distinct from the
+empty tuple `()`.
 
 A Unicode scalar value is a Unicode code point outside the surrogate
 range U+D800 through U+DFFF. The encoding used to store a string
