@@ -1,0 +1,209 @@
+# Types
+
+## Type algebra
+
+Shakva types form a Boolean algebra ordered by
+[subtyping](basic-concepts.md#types). The symbols in this section
+are mathematical notation.
+
+The *top type* ⊤ contains every value. Every type is a subtype of ⊤.
+The *empty type* ⊥ is a subtype of every type.
+
+For any types *A* and *B*, the following are types.
+
+| Type | Values |
+| --- | --- |
+| Union *A* ∪ *B* | All values in *A* or *B* or both |
+| Intersection *A* ∩ *B* | All values in both *A* and *B* |
+| Complement ¬*A* | All values outside *A* |
+| Difference *A* ∖ *B* | All values in *A* but not in *B* |
+
+The complement of *A* is taken with respect to ⊤. Thus *A* ∪ ¬*A*
+is identical to ⊤, and *A* ∩ ¬*A* is identical to ⊥.
+
+The difference *A* ∖ *B* is identical to *A* ∩ ¬*B*.
+
+For example, let *U* be the unit type and *P* the type of pairs of
+integers. The complement ¬*U* contains every value except `()`,
+including both `3` and `(3, 4)`. The difference (*P* ∪ *U*) ∖ *U*
+is identical to *P*. It contains `(3, 4)` and excludes `3`.
+
+## Singleton types
+
+For every value *v*, there is a *singleton type* whose only value
+is *v*. We write this type as {*v*} in mathematical notation.
+
+A value *v* belongs to a type *T* if and only if {*v*} is a subtype
+of *T*. Thus {*v*} is the smallest type to which *v* belongs.
+
+For example, the [unit type](basic-concepts.md#types) is the
+singleton type of `()`.
+
+Suppose `r` is a reference to a runtime identity.
+The singleton type {*r*} exists even though the program cannot use
+`r` at compile time. The singleton rule alone does not provide a
+[type value](basic-concepts.md#type-values) representing {*r*}.
+
+## Type values and runtime values
+
+The type 𝒯 contains exactly the [type values](basic-concepts.md#type-values).
+If a type value represents 𝒯, that value itself belongs to 𝒯.
+
+A value belongs to ℛ if and only if it can exist at runtime.
+Every Boolean, integer, floating-point and string value can exist
+both at compile time and at runtime.
+For example, the integer `42` belongs to ℛ even when computed at
+compile time. The complement ¬ℛ contains exactly the
+[compile-time-only values](basic-concepts.md#compile-time-and-runtime).
+
+Every type value is compile-time-only, so 𝒯 ∩ ℛ is identical to ⊥.
+
+For example, suppose `t` represents the singleton type {42}.
+The integer `42` belongs to ℛ, so {42} is a subtype of ℛ.
+The type value `t` belongs to 𝒯. The singleton types {*t*} and
+{42} are disjoint.
+
+The union 𝒯 ∪ ℛ is a proper subtype of ⊤. The pair `(42, t)` belongs
+to neither 𝒯 nor ℛ. It is a tuple, and its second component prevents
+it from existing at runtime.
+
+## Booleans
+
+The Boolean type `bool` contains exactly two distinct values, `true`
+and `false`. Thus `bool` is identical to {true} ∪ {false}.
+
+Both Boolean values are distinct from every numeric value. In
+particular, `true` is distinct from `1` and `false` is distinct from `0`.
+
+## Integers
+
+The integer type `int` contains exactly the mathematical integers ℤ.
+The language imposes no fixed limit on their bit width.
+
+For example, 2⁶⁴ belongs to `int` even though it exceeds the largest
+unsigned 64-bit integer.
+
+## Floating-point values
+
+The type `float` contains all normal and subnormal numbers, both
+signed zeros and both infinities of the IEEE 754 binary64 format,
+and a single NaN (Not a Number) value.
+
+Positive zero and negative zero are distinct `float` values.
+Their singleton types {+0.0} and {−0.0} are therefore disjoint,
+even though IEEE 754 numerical comparisons treat the zeros as equal.
+
+All binary64 NaN encodings denote the same `float` value. The value
+alone cannot identify the original encoding. A program can preserve
+the exact encoding by retaining the original eight bytes separately
+when it decodes them as a `float`.
+
+The types `float` and `int` are disjoint.
+For example, the integer `42` and the floating-point value `42.0`
+are distinct values even though they represent the same number.
+
+## Strings
+
+The values of the string type `str` are exactly the finite sequences of
+[Unicode scalar values](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#D76),
+including the empty sequence.
+
+A Unicode scalar value is a Unicode code point outside the surrogate
+range U+D800 through U+DFFF. The encoding used to store a string
+does not affect its value.
+
+A string preserves the exact sequence of Unicode scalar values from
+which it was created. Shakva does not automatically normalize strings.
+
+For example, the Cyrillic letter `ё` can be represented by U+0451
+alone or by U+0435 (`е`) followed by U+0308 (combining diaeresis).
+These two sequences are canonically equivalent in Unicode and
+represent distinct string values in Shakva.
+
+## Records
+
+A *record* is a composite value with a finite collection of *fields*.
+Each field holds one component of the record. A record can have both
+positional and named fields.
+
+*Positional fields* form an ordered sequence indexed from zero.
+*Named fields* have distinct names. Their order has no significance,
+and they do not count toward positional indices.
+
+The *shape* of a record consists of its number of positional fields
+and its set of field names. Two records are identical if and only if
+they have the same shape and the same value at each index and name.
+
+For example, consider a record with positional values `3` and `4`
+and a named field `visible` holding `true`. The value at index 1 is
+`4` regardless of where `visible` appears among the fields. Exchanging
+`3` and `4` changes the record's value but preserves its shape.
+
+A record can exist in a given
+[phase](basic-concepts.md#compile-time-and-runtime) if and only if
+all its components can exist in that phase.
+
+### Tuples
+
+A *tuple* is a record with no named fields. The record with no fields
+is the empty tuple `()`, the [unit value](basic-concepts.md#types).
+
+### Record types
+
+A *record type* specifies a sequence of required positional fields
+and a set of required named fields. Each required field has a type.
+A record satisfies these requirements if it has all the required
+fields and the value at each required index or name belongs to the
+corresponding type.
+
+Record types are *closed* by default. The closed form admits exactly
+the records that satisfy the requirements and have no additional
+fields.
+
+The *open* form must be specified explicitly. It admits all records
+that satisfy the requirements, including those with additional
+positional or named fields.
+
+For example, consider a record with just two named fields, `x` holding
+`3` and `y` holding `4`. Its membership depends on the fields required
+by the type and on whether the type allows additional fields.
+
+| Required fields | Closed form | Open form |
+| --- | --- | --- |
+| `x` and `y`, both of type `int` | Yes | Yes |
+| `x` of type `int` | No | Yes |
+| `z` of type `int` | No | No |
+
+With no required fields, the closed form denotes the
+[unit type](basic-concepts.md#types) and the open form denotes
+the type of all records.
+
+### Products and subtyping
+
+A closed record type is the Cartesian product of its field types
+restricted to combinations whose values can all exist in a common
+phase. A *tuple type* is a closed record type with only positional
+fields.
+
+For example, the four pairs in (`bool`, `bool`) are `(true, true)`,
+`(true, false)`, `(false, true)` and `(false, false)`.
+
+If any required field type is empty, both forms denote ⊥.
+A record type can also be empty when all required field types are
+nonempty. Suppose `t` is a type value and `r` is a
+[reference](basic-concepts.md#references) to a runtime identity.
+The value `t` can exist only at compile time and `r` only at runtime.
+No phase admits the pair `(t, r)`, so ({*t*}, {*r*}) is identical to ⊥.
+
+The restriction applies to each combination of values. For example,
+({*t*} ∪ {42}, {*r*}) contains exactly one pair, `(42, r)`.
+
+A closed record type is a subtype of the open type with the same
+field requirements. Removing a required named field or the last
+required positional field from an open type produces a supertype.
+
+Record types are covariant in each field. Replacing a field type
+with a supertype produces a supertype of the original record type.
+
+Record types distribute over unions in each field. For example,
+(*A* ∪ *B*, *C*) is identical to (*A*, *C*) ∪ (*B*, *C*).
