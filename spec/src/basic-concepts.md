@@ -65,6 +65,13 @@ as it preserves the specified behavior. For example, suppose
 sum in advance without changing the phase of the evaluation.
 
 A *compile-time-only value* can exist only at compile time.
+This is a property of the value itself, independent of the static
+type of the expression that yields it.
+
+Suppose the static type of an expression permits both integers and
+types. If evaluating the expression at compile time yields `42`,
+that integer can be used at runtime. If it yields a type, that
+result is compile-time-only.
 
 A *composite value* is made up of other values called its *components*.
 If any component is a compile-time-only value, the entire composite
