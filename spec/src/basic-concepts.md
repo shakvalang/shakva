@@ -23,6 +23,10 @@ to *A* also belongs to *B*. In this case, *B* is a *supertype* of *A*.
 The *union* of two types describes the set of values that belong to
 either type or both.
 
+The *empty type* is the type to which no value belongs. It is a
+subtype of every type. The union of any type *T* with the empty
+type is identical to *T*.
+
 ## Expressions and evaluation
 
 An *expression* describes a computation.
@@ -253,13 +257,22 @@ For example, suppose `square` accepts only integers. The expression
 `if true { 42 } else { square('hello') }` is a compile-time error
 because the argument to `square` is a string.
 
-The type of an expression describes the values to which it may evaluate.
+The type of an expression describes the values it may produce on
+normal completion. If the language's control flow rules establish
+that an expression cannot complete normally, it has the empty type.
+
 The inferred type of a conditional expression is the union of the
 result types of its reachable branches.
 
 For example, both branches of `if true { 42 } else { 'hello' }` are
 well-typed. The `else` branch is statically unreachable, so the
 expression has the same inferred type as `42`.
+
+Now suppose both branches of `if condition { 42 } else { return 0 }`
+are reachable. The expression `return 0` returns `0` from the enclosing
+function and has the empty type. It contributes no values to the
+result of the conditional, so the conditional again has the same
+inferred type as `42`.
 
 ## Structural and nominal types
 
