@@ -11,20 +11,16 @@ For example, the components of the pair `(3, 4)` are `3` and `4`.
 
 ## Types
 
-A *type* is a [compile-time-only value](#compile-time-and-runtime)
-that describes a set of possible values.
+A *type* is a set of values. A value *belongs to* a type if it is
+an element of that set. A value may belong to more than one type.
 
-A value *belongs to* a type if it is an element of the set described
-by that type. A value may belong to more than one type.
-
-Two types are *identical* if and only if they describe the same set
-of values.
+Two types are *identical* if and only if they contain the same values.
 
 A type *A* is a *subtype* of a type *B* if every value that belongs
 to *A* also belongs to *B*. In this case, *B* is a *supertype* of *A*.
 
-The *union* of two types describes the set of values that belong to
-either type or both.
+The *union* of two types contains exactly the values that belong
+to either type or both.
 
 The *empty type* is the type to which no value belongs. It is a
 subtype of every type. The union of any type *T* with the empty
@@ -32,6 +28,19 @@ type is identical to *T*.
 
 The *unit value* is the empty tuple, written `()`. The *unit type*
 is the type whose only value is `()`.
+
+## Type values
+
+A *type value* is a [compile-time-only value](#compile-time-and-runtime)
+that represents a type. Two type values are identical if and only if
+they represent the same type.
+
+A type need not have a corresponding type value. The rules for
+membership and subtyping apply to all types, whether or not a program
+can work with them as values.
+
+At compile time, a program can bind a type value to a name, pass it
+to a function, return it from a call or store it in a composite value.
 
 ## Expressions and evaluation
 
@@ -79,15 +88,15 @@ This is a property of the value itself, independent of the static
 type of the expression that yields it.
 
 Suppose the static type of an expression permits both integers and
-types. If evaluating the expression at compile time yields `42`,
-that integer can be used at runtime. If it yields a type, that
-result is compile-time-only.
+type values. If evaluating the expression at compile time yields
+`42`, that integer can be used at runtime. If it yields a type value,
+the result is compile-time-only.
 
 A composite value can exist in a phase only if all its components
 can exist in that phase. This rule applies recursively.
 
-For example, suppose `T` is a type. The pair `(42, T)` can exist
-only at compile time because one of its components is a type.
+For example, suppose `t` is a type value. The pair `(42, t)` can exist
+only at compile time because its second component is a type value.
 Extracting `42` from the pair at compile time yields an integer
 that can be used at runtime.
 

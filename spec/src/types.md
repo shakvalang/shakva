@@ -39,27 +39,30 @@ of *T*. Thus {*v*} is the smallest type to which *v* belongs.
 For example, the [unit type](basic-concepts.md#types) is the
 singleton type of `()`.
 
-Types are themselves values, so they too have singleton types.
-The only value of {42} is the integer `42`. The only value of
-{{42}} is the type {42}. These two singleton types are disjoint.
+Suppose `r` is a reference to a runtime identity.
+The singleton type {*r*} exists even though the program cannot use
+`r` at compile time. The singleton rule alone does not provide a
+[type value](basic-concepts.md#type-values) representing {*r*}.
 
-## The type of all types and the type of runtime values
+## Type values and runtime values
 
-A value belongs to 𝒯 if and only if it is a type. In particular,
-𝒯 itself belongs to 𝒯.
+The type 𝒯 contains exactly the [type values](basic-concepts.md#type-values).
+If a type value represents 𝒯, that value itself belongs to 𝒯.
 
 A value belongs to ℛ if and only if it can exist at runtime.
 For example, the integer `42` belongs to ℛ even when computed at
 compile time. The complement ¬ℛ contains exactly the
 [compile-time-only values](basic-concepts.md#compile-time-and-runtime).
 
-Every type is a compile-time-only value, so 𝒯 ∩ ℛ is identical to ⊥.
-For example, the singleton type {42} belongs to 𝒯 and is a subtype
-of ℛ because its only value, `42`, belongs to ℛ.
+Every type value is compile-time-only, so 𝒯 ∩ ℛ is identical to ⊥.
 
-The union 𝒯 ∪ ℛ is a proper subtype of ⊤. For example, the pair
-`(42, int)` belongs to neither 𝒯 nor ℛ. The pair is a tuple, and
-its second component, the [integer type](#integers) `int`, prevents
+For example, suppose `t` represents the singleton type {42}.
+The integer `42` belongs to ℛ, so {42} is a subtype of ℛ.
+The type value `t` belongs to 𝒯. The singleton types {*t*} and
+{42} are disjoint.
+
+The union 𝒯 ∪ ℛ is a proper subtype of ⊤. The pair `(42, t)` belongs
+to neither 𝒯 nor ℛ. It is a tuple, and its second component prevents
 it from existing at runtime.
 
 ## Booleans
@@ -185,13 +188,13 @@ For example, the four pairs in (`bool`, `bool`) are `(true, true)`,
 
 If any required field type is empty, both forms denote ⊥.
 A record type can also be empty when all required field types are
-nonempty. Suppose `r` is a [reference](basic-concepts.md#references)
-to a runtime identity. The type `int` can exist only at compile time
-and `r` only at runtime. No phase admits the pair `(int, r)`, so
-({int}, {*r*}) is identical to ⊥.
+nonempty. Suppose `t` is a type value and `r` is a
+[reference](basic-concepts.md#references) to a runtime identity.
+The value `t` can exist only at compile time and `r` only at runtime.
+No phase admits the pair `(t, r)`, so ({*t*}, {*r*}) is identical to ⊥.
 
 The restriction applies to each combination of values. For example,
-({int} ∪ {42}, {*r*}) contains exactly one pair, `(42, r)`.
+({*t*} ∪ {42}, {*r*}) contains exactly one pair, `(42, r)`.
 
 A closed record type is a subtype of the open type with the same
 field requirements. Removing a required named field or the last
