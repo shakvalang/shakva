@@ -232,6 +232,22 @@ A list can contain elements of different types. For example,
 `(3, true)` belongs to L(`int` ∪ `bool`) but belongs to neither
 L(`int`) nor L(`bool`).
 
+### Fixed-length arrays
+
+For any type *T* and nonnegative integer *n*, the *array type* *T*ⁿ
+is the [fixed-length tuple type](#products-and-subtyping) with *n*
+fields, each of type *T*. As with every tuple, all elements must be
+able to exist in a common phase.
+
+For example, *T*¹ is identical to (*T*,) and *T*² is identical to
+(*T*, *T*). The value `(3, 4)` is an array of two integers.
+
+For every *T*, *T*⁰ is the unit type. In particular, ⊥⁰ contains
+exactly `()`, while ⊥ⁿ is empty for every positive *n*.
+
+The list type L(*T*) is the union of *T*ⁿ over all nonnegative
+integers *n*. Array types of different lengths are disjoint.
+
 ### Variadic tuple types
 
 A *variadic tuple type* specifies a fixed sequence of required
