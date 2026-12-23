@@ -57,10 +57,10 @@ Every type is a compile-time-only value, so 𝒯 ∩ ℛ is identical to ⊥.
 For example, the singleton type {42} belongs to 𝒯 and is a subtype
 of ℛ because its only value, `42`, belongs to ℛ.
 
-The union 𝒯 ∪ ℛ is a proper subtype of ⊤. For example, let `int` be
-the type of integers. The pair `(42, int)` belongs to neither 𝒯 nor ℛ.
-The pair is a tuple, and its second component, `int`, prevents it
-from existing at runtime.
+The union 𝒯 ∪ ℛ is a proper subtype of ⊤. For example, the pair
+`(42, int)` belongs to neither 𝒯 nor ℛ. The pair is a tuple, and
+its second component, the [integer type](#integers) `int`, prevents
+it from existing at runtime.
 
 ## Booleans
 
@@ -69,3 +69,11 @@ and `false`. Thus `bool` is identical to {true} ∪ {false}.
 
 Both Boolean values are distinct from every numeric value. In
 particular, `true` is distinct from `1` and `false` is distinct from `0`.
+
+## Integers
+
+The integer type `int` contains exactly the mathematical integers ℤ.
+The language imposes no fixed limit on their bit width.
+
+For example, 2⁶⁴ belongs to `int` even though it exceeds the largest
+unsigned 64-bit integer.
