@@ -36,6 +36,34 @@ A *side effect* of a function call is an observable change to the
 state of the program or its environment beyond the function's
 explicit outputs.
 
+## Static and dynamic properties
+
+A *static property* describes a program independently of any
+particular evaluation.
+
+A *dynamic property* describes a particular evaluation.
+
+For example, the number of parameters of a function is a static
+property. The value a parameter receives in a particular call is
+a dynamic property of that call.
+
+## Compile time and runtime
+
+Shakva distinguishes two semantic phases. *Compile time* covers
+checking the program and performing the computations required by
+the language to prepare it for execution. *Runtime* covers the
+execution of the program.
+
+Evaluation can take place in either phase. For example, the value
+a parameter receives in a call is a dynamic property even when the
+call takes place at compile time.
+
+The language rules determine the phase of each evaluation. An
+implementation may choose when to perform the computation as long
+as it preserves the specified behavior. For example, suppose
+`2 + 3` is evaluated at runtime. An implementation may compute the
+sum in advance without changing the phase of the evaluation.
+
 ## Identity and state
 
 An *identity* is a value whose creation always produces a distinct value.
@@ -167,7 +195,3 @@ body.
 For example, if a function returns the sum of its two parameters,
 addition must be defined for that pair of types. The compiler can
 infer the function's return type from the result type of addition.
-
-## Compile time and runtime
-
-TBD
