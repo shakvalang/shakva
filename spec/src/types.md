@@ -115,30 +115,73 @@ alone or by U+0435 (`е`) followed by U+0308 (combining diaeresis).
 These two sequences are canonically equivalent in Unicode and
 represent distinct string values in Shakva.
 
-## Tuples
+## Records
 
-A *tuple* is a composite value with a finite, ordered sequence of
-components. Two tuples are identical if and only if they have the
-same number of components and the same value at each position.
+A *record* is a composite value with a finite collection of *fields*.
+Each field holds one component of the record. A record can have both
+positional and named fields.
 
-A *tuple type* is the Cartesian product of its component types
+*Positional fields* form an ordered sequence indexed from zero.
+*Named fields* have distinct names. Their order has no significance,
+and they do not count toward positional indices.
+
+The *shape* of a record consists of its number of positional fields
+and its set of field names. Two records are identical if and only if
+they have the same shape and the same value at each index and name.
+
+For example, consider a record with positional values `3` and `4`
+and a named field `visible` holding `true`. The value at index 1 is
+`4` regardless of where `visible` appears among the fields. Exchanging
+`3` and `4` changes the record's value but preserves its shape.
+
+A record can exist in a given
+[phase](basic-concepts.md#compile-time-and-runtime) if and only if
+all its components can exist in that phase.
+
+### Tuples
+
+A *tuple* is a record with no named fields. The record with no fields
+is the empty tuple `()`, the [unit value](basic-concepts.md#types).
+
+### Record types
+
+A *record type* specifies a sequence of required positional fields
+and a set of required named fields. Each required field has a type.
+A record satisfies these requirements if it has all the required
+fields and the value at each required index or name belongs to the
+corresponding type.
+
+The *closed* form admits exactly the records that satisfy the
+requirements and have no additional fields. The *open* form admits
+all records that satisfy the requirements, including those with
+additional positional or named fields.
+
+For example, consider a record with just two named fields, `x` holding
+`3` and `y` holding `4`. Its membership depends on the fields required
+by the type and on whether the type allows additional fields.
+
+| Required fields | Closed form | Open form |
+| --- | --- | --- |
+| `x` and `y`, both of type `int` | Yes | Yes |
+| `x` of type `int` | No | Yes |
+| `z` of type `int` | No | No |
+
+With no required fields, the closed form denotes the
+[unit type](basic-concepts.md#types) and the open form denotes
+the type of all records.
+
+### Products and subtyping
+
+A closed record type is the Cartesian product of its field types
 restricted to combinations whose values can all exist in a common
-[phase](basic-concepts.md#compile-time-and-runtime). A tuple can
-exist in a given phase if and only if all its components can exist
-in that phase.
-
-A tuple belongs to a tuple type if and only if it has exactly as many
-components as the type specifies and each component belongs to the
-type at its position.
+phase. A *tuple type* is a closed record type with only positional
+fields.
 
 For example, the four pairs in (`bool`, `bool`) are `(true, true)`,
 `(true, false)`, `(false, true)` and `(false, false)`.
 
-The product of zero types contains only the empty tuple `()` and is
-therefore identical to the [unit type](basic-concepts.md#types).
-If any component type is empty, the tuple type is empty.
-
-A tuple type can also be empty when all its component types are
+If any required field type is empty, both forms denote ⊥.
+A record type can also be empty when all required field types are
 nonempty. Suppose `r` is a [reference](basic-concepts.md#references)
 to a runtime identity. The type `int` can exist only at compile time
 and `r` only at runtime. No phase admits the pair `(int, r)`, so
@@ -147,8 +190,12 @@ and `r` only at runtime. No phase admits the pair `(int, r)`, so
 The restriction applies to each combination of values. For example,
 ({int} ∪ {42}, {*r*}) contains exactly one pair, `(42, r)`.
 
-Tuple types are covariant in each component. Replacing a component
-type with a supertype produces a supertype of the original tuple type.
+A closed record type is a subtype of the open type with the same
+field requirements. Removing a required named field or the last
+required positional field from an open type produces a supertype.
 
-Tuple types distribute over unions in each position. For example,
+Record types are covariant in each field. Replacing a field type
+with a supertype produces a supertype of the original record type.
+
+Record types distribute over unions in each field. For example,
 (*A* ∪ *B*, *C*) is identical to (*A*, *C*) ∪ (*B*, *C*).
