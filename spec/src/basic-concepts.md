@@ -115,11 +115,13 @@ structure the type specifies. For example, two independently defined
 structural types that each describe exactly the pairs of integers
 are identical.
 
-A *nominal type* has a *representation*, which is itself a type.
-The values of the nominal type correspond one-to-one with the values
-of its representation. Each nominal value is distinct from the value
-that represents it. Separate nominal type definitions introduce
-disjoint sets of values even when they use the same representation.
+Each *nominal type* definition introduces a unique *tag* and specifies
+a *representation*, which is itself a type.
+
+The values of a nominal type are exactly the values of its
+representation tagged with that tag. Each nominal value is distinct
+from the value that represents it. Different tags produce disjoint
+sets of values.
 
 For example, suppose `Point` and `Size` are separately defined nominal
 types, both represented by pairs of integers. The pair (3, 4), the
