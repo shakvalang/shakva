@@ -122,7 +122,9 @@ A *move* transfers ownership of a value.
 A *borrow* grants temporary access to a value without transferring
 ownership.
 
-A *reference* is a value that provides access to another value.
+A *reference* is a value that refers to a particular identity and
+provides access to the value currently associated with it. The
+reference continues to refer to the same identity across assignments.
 
 ## Names and bindings
 
@@ -172,8 +174,9 @@ to the same site. Each call creates its own binding for the parameter.
 
 ## Constants
 
-A *constant* is a name bound directly to a value. The constant has
-no identity of its own. Assignment to a constant is invalid.
+A *constant* is a name bound directly to a value. A constant has no
+identity of its own, so a reference cannot target the constant itself.
+Assignment to a constant is invalid.
 Every evaluation of the name through the same binding yields the
 same value.
 
@@ -224,6 +227,10 @@ to `0` and binds a constant `initial` to the current value of `count`.
 After the function assigns `1` to `count`, evaluating `count` yields
 `1` and evaluating `initial` still yields `0`. The same rules apply
 in either phase.
+
+Suppose a constant `r` holds a reference to `count`. Evaluating `r`
+yields the same reference throughout the binding's lifetime. Reading
+through that reference yields the current value of `count`.
 
 If the call takes place at compile time, runtime code cannot read
 or modify that call's `count`, even through a reference.
