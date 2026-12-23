@@ -94,8 +94,10 @@ A *name* is an identifier.
 
 A *binding site* is a place in a program where a name is introduced.
 
-A *binding* associates a name with an identity. This association
-remains unchanged throughout the lifetime of the binding.
+A *binding* determines how a name denotes a value. It either binds
+the name directly to a value or associates the name with an identity
+through which the value is accessed. In either case, the association
+remains fixed for the lifetime of the binding.
 
 A single binding site can give rise to multiple bindings during
 evaluation.
@@ -120,8 +122,9 @@ Shakva uses *lexical scoping*. The visibility of a binding site is
 determined by the lexical structure of the program.
 
 Each evaluation of a name uses a particular binding from the
-resolved site. It yields the value currently associated with the
-identity to which that binding maps the name.
+resolved site. If the binding is direct, evaluation yields the bound
+value. If the binding uses an identity, evaluation yields the value
+currently associated with that identity.
 
 For example, a function parameter introduces a name at one binding
 site. A use of that parameter in the function body always resolves
@@ -129,7 +132,17 @@ to the same site. Each call creates its own binding for the parameter.
 
 ## Constants
 
-TBD
+A *constant* is a name bound directly to a value. The constant has
+no identity of its own. Assignment to a constant is invalid.
+Every evaluation of the name through the same binding yields the
+same value.
+
+The value of a constant may be computed at compile time or at runtime.
+
+For example, suppose a function binds a local constant `square` to
+the square of its argument. A call with `3` binds `square` to `9`.
+A call with `4` creates a separate binding for `square` with the
+value `16`.
 
 ## Functions
 
