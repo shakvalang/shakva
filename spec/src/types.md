@@ -106,3 +106,11 @@ including the empty sequence.
 A Unicode scalar value is a Unicode code point outside the surrogate
 range U+D800 through U+DFFF. The encoding used to store a string
 does not affect its value.
+
+A string preserves the exact sequence of Unicode scalar values from
+which it was created. Shakva does not automatically normalize strings.
+
+For example, the Cyrillic letter `ё` can be represented by U+0451
+alone or by U+0435 (`е`) followed by U+0308 (combining diaeresis).
+These two sequences are canonically equivalent in Unicode and
+represent distinct string values in Shakva.
