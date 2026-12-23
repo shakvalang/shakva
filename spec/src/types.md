@@ -80,6 +80,10 @@ unsigned 64-bit integer.
 
 ## Floating-point values
 
-The floating-point type `float` is disjoint from `int`.
+The type `float` contains exactly the values representable in the
+IEEE 754 binary64 format. This format supports normal and subnormal
+numbers, signed zeros, signed infinities and NaNs (Not a Number).
+
+The types `float` and `int` are disjoint.
 For example, the integer `42` and the floating-point value `42.0`
 are distinct values even though they represent the same number.
