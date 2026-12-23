@@ -114,3 +114,27 @@ For example, the Cyrillic letter `ё` can be represented by U+0451
 alone or by U+0435 (`е`) followed by U+0308 (combining diaeresis).
 These two sequences are canonically equivalent in Unicode and
 represent distinct string values in Shakva.
+
+## Tuples
+
+A *tuple* is a composite value with a finite, ordered sequence of
+components. Two tuples are identical if and only if they have the
+same number of components and the same value at each position.
+
+A *tuple type* is the Cartesian product of its component types.
+For a product of *n* types, its values are exactly the tuples of
+*n* components in which each component belongs to the corresponding
+type.
+
+For example, the four pairs in (`bool`, `bool`) are `(true, true)`,
+`(true, false)`, `(false, true)` and `(false, false)`.
+
+The product of zero types contains only the empty tuple `()` and is
+therefore identical to the [unit type](basic-concepts.md#types).
+If any component type is empty, the entire product is empty.
+
+Tuple types are covariant in each component. Replacing a component
+type with a supertype produces a supertype of the original tuple type.
+
+The product distributes over unions in each position. For example,
+(*A* ∪ *B*, *C*) is identical to (*A*, *C*) ∪ (*B*, *C*).
