@@ -170,14 +170,23 @@ The binding site of a constant is visible within its own definition
 unless shadowed. The constant's value becomes *available* once the
 binding has been established.
 
-For each use of a constant, the compiler must verify that the
-corresponding value will be available when the use is evaluated.
-Failure to establish this guarantee is a compile-time error.
+The compiler must verify that a constant's value will be available
+whenever its name is evaluated. Failure to establish availability
+is a compile-time error.
+
+A branch is *statically unreachable* if the language's rules for
+control flow establish that evaluation cannot enter it. The
+availability check ignores uses in such branches. Optimizations
+cannot change which branches qualify.
 
 For example, defining `x` as `x + 1` is invalid because computing
 the sum requires the value of `x` before it is available. The same
 error occurs if the definition immediately calls a function that
 returns `x + 1`.
+
+Defining `x` as `if true { 42 } else { x }` passes the availability
+check because the `else` branch is statically unreachable. If the
+condition can be false, the check fails.
 
 A constant `f` can denote a function that calls `f` recursively.
 Creating the function leaves its body unevaluated. By the time
