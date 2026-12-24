@@ -1,0 +1,4 @@
+type Answer := (const answer := 42, ...)
+fn read(a: Answer) { a.answer }
+m := mod { pub const answer := 6 * 7 }
+println(read(m))

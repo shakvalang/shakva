@@ -1,31 +1,68 @@
-use super::codegen::{Element, Generator, Type, Value, literal};
+mod bodies;
+mod functions;
+mod joins;
+mod tuples;
+use super::{
+    codegen::{Element, Generator, Type, Value, literal},
+    modules::Files,
+};
 use crate::{
     ci::CompilerInstance,
     diag::Diag,
-    source_file::{SourceFile, Span, Spanned},
+    source_file::{BytePos, SourceFile, Span, Spanned},
     symbol::{Symbol, SymbolInterner},
     syntax::*,
 };
 use Type::*;
-use std::collections::HashMap;
+use bodies::Completion;
+use functions::{Exposure, Instance, Key, Lifetime};
+use std::collections::{HashMap, HashSet};
+use tuples::{Access, Field, Shape, Signature};
 
 type Checked<T> = Result<T, Diag>;
 
+#[derive(Clone)]
 struct Binding {
     ty: Type,
     code: String,
     declaration: Span,
+    access: Access,
+    borrowed: bool,
+    public_variable: bool,
+}
+
+#[derive(Clone, Default)]
+struct Scope<'a> {
+    id: usize,
+    vars: HashMap<Symbol, Binding>,
+    functions: Vec<&'a crate::syntax::Function>,
+    aliases: HashMap<Symbol, &'a TypeName>,
+    resolved: HashMap<Symbol, Type>,
+    pending: HashMap<Symbol, Span>,
+}
+
+struct Exit<'a> {
+    module: Option<(&'a ShakvaFile, usize)>,
+    hint: Option<Type>,
+    returns: Vec<(usize, Value)>,
+    slot: usize,
 }
 
 struct Analyzer<'a> {
     syms: &'a SymbolInterner,
-    file: &'a ShakvaFile,
-    record_ids: HashMap<Symbol, usize>,
-    scopes: Vec<HashMap<Symbol, Binding>>,
+    files: &'a Files,
+    scopes: Vec<Scope<'a>>,
+    shapes: Vec<Shape>,
+    signatures: Vec<Signature>,
+    instances: HashMap<Key, Instance>,
+    imports: HashMap<usize, Type>,
+    resolving: Vec<(usize, Symbol, usize)>,
     next_id: usize,
     loop_depth: usize,
     value_depth: usize,
-    result: Option<Type>,
+    exit: Option<Exit<'a>>,
+    overloads: Vec<Vec<Type>>,
+    unions: Vec<Vec<Type>>,
     reserved: Vec<String>,
     out: Generator,
 }
@@ -34,240 +71,68 @@ pub(crate) fn compile_package(
     ci: &CompilerInstance,
     files: &[std::sync::Arc<SourceFile>],
 ) -> Option<String> {
-    let result = files
-        .iter()
-        .try_fold(ShakvaFile::default(), |mut package, source| {
-            let file = parse_file(source, &ci.syms)?;
-            package.records.extend(file.records);
-            package.functions.extend(file.functions);
-            package.constants.extend(file.constants);
-            package.exprs.extend(file.exprs);
-            Ok(package)
-        })
-        .and_then(|file| {
-            Analyzer {
-                syms: &ci.syms,
-                file: &file,
-                record_ids: file
-                    .records
-                    .iter()
-                    .enumerate()
-                    .map(|(i, r)| (r.name.sym, i))
-                    .collect(),
-                scopes: vec![],
-                next_id: 0,
-                loop_depth: 0,
-                value_depth: 0,
-                result: None,
-                reserved: vec![],
-                out: Generator::default(),
-            }
-            .compile()
-        });
+    let result = Files::load(ci, files).and_then(|files| {
+        let mut a = Analyzer {
+            syms: &ci.syms,
+            files: &files,
+            scopes: vec![],
+            shapes: vec![],
+            signatures: vec![],
+            instances: HashMap::new(),
+            imports: HashMap::new(),
+            resolving: vec![],
+            next_id: 0,
+            loop_depth: 0,
+            value_depth: 0,
+            exit: None,
+            overloads: vec![],
+            unions: vec![],
+            reserved: vec![],
+            out: Generator::default(),
+        };
+        // Dependencies precede importers. Each generated initializer is
+        // reusable, while its locals and effects belong to a single call.
+        for (i, file) in files.modules.iter().enumerate() {
+            let v = a.module(file)?;
+            let body = std::mem::take(&mut a.out.source);
+            a.out
+                .definitions
+                .push_str(&format!("static {} import{i}(void);\n", v.ty.c()));
+            a.out.functions.push_str(&format!(
+                "static {} import{i}(void) {{\n{body}return {};\n}}\n",
+                v.ty.c(),
+                v.code
+            ));
+            a.imports.insert(i, v.ty);
+        }
+        a.out.line("int main(void) {");
+        for root in &files.roots {
+            a.module(root)?;
+        }
+        a.out.line("return 0;\n}");
+        Ok(a.out.finish())
+    });
     result.map_err(|error| ci.dctx.accumulate(error)).ok()
 }
 
-impl Analyzer<'_> {
-    fn resolve(&self, name: &TypeName) -> Checked<Type> {
-        let text = self.syms.spelling(name.name.sym);
-        let element = match text.as_str() {
-            "int" => Element::Int,
-            "str" => Element::Str,
-            "bool" => Element::Bool,
-            "unit" if !name.list => return Ok(Unit),
-            _ => {
-                let Some(&id) = self.record_ids.get(&name.name.sym) else {
-                    return Err(Diag::error(
-                        name.name.span,
-                        format!("unknown type `{text}`"),
-                    ));
-                };
-                Element::Record(id)
-            }
-        };
-        Ok(if name.list {
-            List(element)
-        } else {
-            element.item()
+impl<'a> Analyzer<'a> {
+    fn fresh(&mut self) -> usize {
+        let id = self.next_id;
+        self.next_id += 1;
+        id
+    }
+    fn push(&mut self) {
+        let id = self.fresh();
+        self.scopes.push(Scope {
+            id,
+            ..Scope::default()
         })
     }
-
-    fn compile(mut self) -> Checked<String> {
-        self.declarations()?;
-        self.functions()?;
-        self.main_body()?;
-        Ok(self.out.finish())
+    fn scope(&mut self) -> &mut Scope<'a> {
+        self.scopes.last_mut().expect("a lexical scope is active")
     }
-
-    fn declarations(&mut self) -> Checked<()> {
-        let mut names = HashMap::new();
-        for token in self
-            .file
-            .records
-            .iter()
-            .map(|r| r.name)
-            .chain(self.file.functions.iter().map(|f| f.name))
-            .chain(self.file.constants.iter().map(|(name, _)| *name))
-        {
-            self.check_name(token.sym, token.span)?;
-            if let Some(previous) = names.insert(token.sym, token.span) {
-                return Err(Diag::error(token.span, "duplicate declaration")
-                    .label(previous, "first declared here"));
-            }
-        }
-        self.resolve_record_aliases()?;
-        for (i, record) in self.file.records.iter().enumerate() {
-            if self.record_ids[&record.name.sym] != i {
-                continue;
-            }
-            self.out.line("typedef struct {");
-            if record.fields.is_empty() {
-                self.out.line("int unused;");
-            }
-            for (j, (_, name)) in record.fields.iter().enumerate() {
-                let ty = self.resolve(name)?;
-                self.out.line(format!("{} f{j};", ty.c()));
-            }
-            self.out.line(format!("}} R{i};"));
-        }
-        for i in 0..self.file.constants.len() {
-            self.out.line(format!("static list k{i};"));
-        }
-        Ok(())
-    }
-
-    fn resolve_record_aliases(&mut self) -> Checked<()> {
-        let mut records = Vec::new();
-        for (i, record) in self.file.records.iter().enumerate() {
-            let mut fields = Vec::new();
-            for (j, (field, name)) in record.fields.iter().enumerate() {
-                if record.fields[..j].iter().any(|(f, _)| f.sym == field.sym) {
-                    return Err(Diag::error(field.span, "duplicate field"));
-                }
-                let ty = self.resolve(name)?;
-                if matches!(ty, Record(id) if id >= i) {
-                    return Err(Diag::error(
-                        name.name.span,
-                        "stage0 requires nested records to be defined first",
-                    ));
-                }
-                fields.push((field.sym, ty));
-            }
-            fields.sort_by_cached_key(|(name, _)| self.syms.spelling(*name));
-            records.push(fields);
-        }
-
-        // Lists can make records mutually recursive. Start with one group and
-        // split it until even differences in nested fields have propagated.
-        // The first declaration in each group supplies the C field order.
-        let mut layouts = vec![0; records.len()];
-        loop {
-            let mut groups = HashMap::new();
-            let mut next = Vec::with_capacity(records.len());
-            for (i, fields) in records.iter().enumerate() {
-                let key = fields
-                    .iter()
-                    .map(|&(field, ty)| {
-                        let ty = match ty {
-                            Record(id) => Record(layouts[id]),
-                            List(Element::Record(id)) => List(Element::Record(layouts[id])),
-                            other => other,
-                        };
-                        (field, ty)
-                    })
-                    .collect::<Vec<_>>();
-                next.push(*groups.entry(key).or_insert(i));
-            }
-            if next == layouts {
-                break;
-            }
-            layouts = next;
-        }
-        for id in self.record_ids.values_mut() {
-            *id = layouts[*id];
-        }
-        Ok(())
-    }
-
-    fn functions(&mut self) -> Checked<()> {
-        // Emit prototypes first so mutually recursive parser functions can
-        // call one another in either source order.
-        let mut signatures = vec![];
-        for (id, f) in self.file.functions.iter().enumerate() {
-            let mut params = vec![];
-            for (i, p) in f.params.iter().enumerate() {
-                let pointer = if p.inout { "*" } else { "" };
-                params.push(format!("{} {pointer}p{i}", self.resolve(&p.ty)?.c()));
-            }
-            if params.is_empty() {
-                params.push("void".into());
-            }
-            let signature = format!(
-                "static {} fn{id}({})",
-                self.resolve(&f.result)?.c(),
-                params.join(", ")
-            );
-            self.out.line(format!("{signature};"));
-            signatures.push(signature);
-        }
-        for (f, signature) in self.file.functions.iter().zip(signatures) {
-            self.out.line(format!("{signature} {{"));
-            self.scopes.push(HashMap::new());
-            for (i, p) in f.params.iter().enumerate() {
-                let code = if p.inout {
-                    format!("(*p{i})")
-                } else {
-                    format!("p{i}")
-                };
-                self.declare(p.name.sym, p.name.span, self.resolve(&p.ty)?, code)?;
-            }
-            let ty = self.resolve(&f.result)?;
-            self.result = Some(ty);
-            let mut body = f.body.value.exprs.as_slice();
-            let tail = if ty != Unit {
-                let Some((last, rest)) = body.split_last() else {
-                    return Err(Diag::error(f.body.span, "missing function result"));
-                };
-                body = rest;
-                Some(last)
-            } else {
-                None
-            };
-            for expr in body {
-                self.statement(expr)?;
-            }
-            if let Some(last) = tail {
-                if matches!(last.kind, ExprKind::Return { .. }) {
-                    self.statement(last)?;
-                } else {
-                    let result = self.expect(last, ty)?;
-                    self.out.line(format!("return {result};"));
-                }
-            } else {
-                self.out.line("return 0;");
-            }
-            self.scopes.pop();
-            self.out.line("}");
-        }
-        self.result = None;
-        Ok(())
-    }
-
-    fn main_body(&mut self) -> Checked<()> {
-        self.out.line("int main(void) {");
-        for (i, (_, items)) in self.file.constants.iter().enumerate() {
-            for item in items {
-                if !matches!(&item.kind, ExprKind::LitConst(d) if matches!(d.kind, LitConstKind::Str { .. }))
-                {
-                    return Err(Diag::error(item.span, "expected a constant string"));
-                }
-                let s = self.expect(item, Str)?;
-                self.out.line(format!("push(&k{i}, &{s}, sizeof {s});"));
-            }
-        }
-        self.block(&self.file.exprs)?;
-        self.out.line("return 0;\n}");
-        Ok(())
+    fn lookup(&self, name: Symbol) -> Option<&Binding> {
+        self.scopes.iter().rev().find_map(|s| s.vars.get(&name))
     }
 
     fn check_name(&self, name: Symbol, span: Span) -> Checked<()> {
@@ -286,78 +151,75 @@ impl Analyzer<'_> {
 
     fn declare(&mut self, name: Symbol, span: Span, ty: Type, code: String) -> Checked<()> {
         self.check_name(name, span)?;
-        if self.file.constants.iter().any(|(t, _)| t.sym == name) {
+
+        if self
+            .lookup(name)
+            .is_some_and(|b| matches!(b.access, Access::Constant(_)))
+        {
             return Err(Diag::error(span, "cannot bind a visible constant"));
         }
+        self.scope().pending.remove(&name);
         let scope = self.scopes.last_mut().expect("bindings belong to a scope");
-        if let Some(previous) = scope.get(&name) {
+        if let Some(previous) = scope.vars.get(&name) {
             return Err(Diag::error(span, "duplicate binding in this scope")
                 .label(previous.declaration, "first declared here"));
         }
-        scope.insert(
+        scope.vars.insert(
             name,
             Binding {
                 ty,
                 code,
                 declaration: span,
+                access: Access::Variable,
+                borrowed: false,
+                public_variable: false,
             },
         );
         Ok(())
     }
 
-    fn field(&self, ty: Type, name: Token) -> Checked<(usize, Type)> {
-        if let Record(id) = ty {
-            for (i, (field, t)) in self.file.records[id].fields.iter().enumerate() {
-                if field.sym == name.sym {
-                    return Ok((i, self.resolve(t)?));
-                }
+    fn place_name(&self, name: Symbol, span: Span) -> Checked<Binding> {
+        let Some(b) = self.lookup(name) else {
+            if self.named(name).is_some() {
+                return Err(Diag::error(span, "cannot modify a named function"));
             }
-        }
-        Err(Diag::error(
-            name.span,
-            format!("unknown field `{}`", self.syms.spelling(name.sym)),
-        ))
+            return Err(Diag::error(
+                span,
+                format!("unknown name `{}`", self.syms.spelling(name)),
+            ));
+        };
+        Ok(b.clone())
     }
 
-    fn place(&self, expr: &Expr) -> Checked<Binding> {
+    fn place(&self, expr: &'a Expr) -> Checked<Binding> {
         match &expr.kind {
             ExprKind::Ref(name) => {
-                let b = self
-                    .scopes
-                    .iter()
-                    .rev()
-                    .find_map(|s| s.get(name))
-                    .ok_or_else(|| {
-                        Diag::error(
-                            expr.span,
-                            format!("unknown name `{}`", self.syms.spelling(*name)),
-                        )
-                    })?;
-                Ok(Binding {
-                    ty: b.ty,
-                    code: b.code.clone(),
-                    declaration: b.declaration,
-                })
+                let b = self.place_name(*name, expr.span)?;
+                if b.access != Access::Variable {
+                    return Err(Diag::error(expr.span, "cannot modify a constant"));
+                }
+                Ok(b)
             }
             ExprKind::Field(base, name) => {
                 let b = self.place(base)?;
-                let (i, ty) = self.field(b.ty, *name)?;
+                let (i, f) = self.field(b.ty, *name)?;
+                if f.access != Access::Variable {
+                    return Err(Diag::error(name.span, "cannot modify a read-only member"));
+                }
                 Ok(Binding {
-                    ty,
+                    ty: f.ty,
                     code: format!("{}.f{i}", b.code),
-                    declaration: b.declaration,
+                    ..b
                 })
             }
             _ => Err(Diag::error(expr.span, "expected a variable or field")),
         }
     }
 
-    fn expect(&mut self, e: &Expr, ty: Type) -> Checked<String> {
+    fn expect(&mut self, e: &'a Expr, ty: Type) -> Checked<String> {
         let v = self.value(e, Some(ty))?;
-        Self::check_type(v.ty, e.span, ty)?;
-        Ok(v.code)
+        Ok(self.coerce(v, ty, e.span)?.code)
     }
-
     fn check_type(actual: Type, span: Span, expected: Type) -> Checked<()> {
         if actual == expected {
             return Ok(());
@@ -374,7 +236,7 @@ impl Analyzer<'_> {
         ))
     }
 
-    fn value(&mut self, mut e: &Expr, hint: Option<Type>) -> Checked<Value> {
+    fn value(&mut self, mut e: &'a Expr, hint: Option<Type>) -> Checked<Value> {
         while let ExprKind::Paren { inner } = &e.kind {
             e = inner;
         }
@@ -389,7 +251,7 @@ impl Analyzer<'_> {
         value
     }
 
-    fn lower_value(&mut self, e: &Expr, hint: Option<Type>) -> Checked<Value> {
+    fn lower_value(&mut self, e: &'a Expr, hint: Option<Type>) -> Checked<Value> {
         use ExprKind as E;
         let (ty, code) = match &e.kind {
             E::LitConst(d) => {
@@ -407,48 +269,73 @@ impl Analyzer<'_> {
                 }
             }
             E::Bool(b) => (Bool, i32::from(*b).to_string()),
+
             E::Ref(name) => {
-                if let Some(i) = self.file.constants.iter().position(|(t, _)| t.sym == *name) {
-                    (List(Element::Str), format!("k{i}"))
-                } else {
-                    let b = self.place(e)?;
-                    (b.ty, b.code)
+                if let Some((level, _)) = self.named(*name) {
+                    return self.function_value(level, *name, e.span, hint, Exposure::Local);
                 }
+                let b = self.place_name(*name, e.span)?;
+                if matches!(b.access, Access::Constant(_))
+                    && self.exit.as_ref().is_some_and(|x| x.module.is_some())
+                    && b.declaration.lo() > e.span.lo()
+                {
+                    return Err(Diag::error(
+                        e.span,
+                        "constant is not visible before its initializer",
+                    )
+                    .label(b.declaration, "declared here"));
+                }
+                if b.access == Access::LocalClosure {
+                    return Err(Diag::error(e.span, "mutable capture may escape")
+                        .label(b.declaration, "closure created here"));
+                }
+                (b.ty, b.code)
             }
             E::Field(base, name) => {
                 let v = self.value(base, None)?;
-                let (i, ty) = self.field(v.ty, *name)?;
-                (ty, format!("{}.f{i}", v.code))
-            }
-            E::Record(fields) => {
-                let Some(Record(id)) = hint else {
-                    return Err(Diag::error(e.span, "stage0 needs an expected record type"));
-                };
-                let mut seen = vec![false; self.file.records[id].fields.len()];
-                let result = self.out.temp(Record(id), "{0}");
-                for (field, expr) in fields {
-                    let (i, ty) = self.field(result.ty, *field)?;
-                    if seen[i] {
-                        return Err(Diag::error(field.span, "duplicate field"));
-                    }
-                    seen[i] = true;
-                    let code = self.expect(expr, ty)?;
-                    self.out.line(format!("{}.f{i} = {code};", result.code));
+                if let Union(id) = v.ty {
+                    return self.shared_field(id, &v.code, *name);
                 }
-                if seen.contains(&false) {
-                    return Err(Diag::error(e.span, "missing record field"));
+                let (i, f) = self.field(v.ty, *name)?;
+                if f.access == Access::Alias {
+                    return Err(Diag::error(name.span, "a type is not a value"));
                 }
-                return Ok(result);
+                (f.ty, format!("{}.f{i}", v.code))
             }
+            E::Tuple(fields) => return self.literal_tuple(fields, hint),
+            E::Module(file) => return self.module(file),
+            E::Import => {
+                let i = self.files.edges[&e.span.lo()];
+                (self.imports[&i], format!("import{i}()"))
+            }
+            E::If { .. } => return self.if_value(e, hint),
+            E::Lambda(f) => return self.closure(self.scopes.len() - 1, f, e.span, hint),
             E::List(items) => {
-                let Some(List(element)) = hint else {
+                let mut values = vec![];
+                let mut element = if let Some(List(el)) = hint {
+                    Some(el)
+                } else {
+                    None
+                };
+                for item in items {
+                    let v = self.value(item, element.map(Element::item))?;
+                    let el = match v.ty {
+                        Int => Element::Int,
+                        Bool => Element::Bool,
+                        Str => Element::Str,
+                        Record(i) => Element::Record(i),
+                        _ => return Err(Diag::error(item.span, "unsupported list element")),
+                    };
+                    Self::check_type(v.ty, item.span, element.get_or_insert(el).item())?;
+                    values.push(v.code)
+                }
+                let Some(element) = element else {
                     return Err(Diag::error(e.span, "stage0 needs an expected list type"));
                 };
                 let result = self.out.temp(List(element), "{0}");
-                for item in items {
-                    let code = self.expect(item, element.item())?;
+                for code in values {
                     self.out
-                        .line(format!("push(&{}, &{code}, sizeof {code});", result.code));
+                        .line(format!("push(&{}, &{code}, sizeof {code});", result.code))
                 }
                 return Ok(result);
             }
@@ -469,11 +356,13 @@ impl Analyzer<'_> {
             }
             E::Infix { .. } => return self.infix(e),
             E::Compare { first, rest } => return self.compare(first, rest),
+
             E::Call { callee, args } => {
-                let E::Ref(name) = callee.kind else {
-                    return Err(Diag::error(callee.span, "expected a function name"));
-                };
-                return self.call(name, callee.span, e.span, None, args);
+                if let E::Ref(name) = callee.kind {
+                    return self.call(name, callee.span, e.span, None, args);
+                }
+                let fun = self.value(callee, None)?;
+                return self.invoke(vec![], Some(fun), None, args, e.span);
             }
             E::MethodCall {
                 receiver,
@@ -485,7 +374,7 @@ impl Analyzer<'_> {
         Ok(self.out.temp(ty, code))
     }
 
-    fn infix(&mut self, mut e: &Expr) -> Checked<Value> {
+    fn infix(&mut self, mut e: &'a Expr) -> Checked<Value> {
         use InfixOp::*;
         // Walk the left spine iteratively so long sums do not consume one
         // stack frame per operator. Right operands still run in source order.
@@ -505,10 +394,12 @@ impl Analyzer<'_> {
                     let b = self.expect(rhs, Bool)?;
                     self.out.line(format!("{a} = {b}; }}"));
                 }
-                Add | Sub => {
+                Add | Sub | Mul => {
                     Self::check_type(value.ty, span, Int)?;
                     let b = self.expect(rhs, Int)?;
-                    let function = if matches!(op.value, Add) {
+                    let function = if matches!(op.value, Mul) {
+                        "checked_mul"
+                    } else if matches!(op.value, Add) {
                         "checked_add"
                     } else {
                         "checked_sub"
@@ -521,7 +412,11 @@ impl Analyzer<'_> {
         Ok(value)
     }
 
-    fn compare(&mut self, first: &Expr, rest: &[(Spanned<CompareOp>, Expr)]) -> Checked<Value> {
+    fn compare(
+        &mut self,
+        first: &'a Expr,
+        rest: &'a [(Spanned<CompareOp>, Expr)],
+    ) -> Checked<Value> {
         use CompareOp::*;
         let mut left = self.value(first, None)?;
         let mut left_span = first.span;
@@ -554,7 +449,7 @@ impl Analyzer<'_> {
         Ok(result)
     }
 
-    fn reserve(&mut self, arg: &Expr) -> Checked<Binding> {
+    fn reserve(&mut self, arg: &'a Expr) -> Checked<Binding> {
         let ExprKind::InOut(path) = &arg.kind else {
             return Err(Diag::error(arg.span, "expected an inout argument"));
         };
@@ -580,40 +475,74 @@ impl Analyzer<'_> {
         name: Symbol,
         site: Span,
         span: Span,
-        receiver: Option<&Expr>,
-        args: &[Expr],
+        receiver: Option<&'a Expr>,
+        args: &'a [Expr],
     ) -> Checked<Value> {
         let text = self.syms.spelling(name);
+
         let saved = self.reserved.len();
-        if let Some((id, f)) = self
-            .file
-            .functions
-            .iter()
-            .enumerate()
-            .find(|(_, f)| f.name.sym == name)
-        {
-            let mut values = vec![];
-            let actual = receiver.into_iter().chain(args);
-            if actual.clone().count() != f.params.len() {
-                return Err(Diag::error(span, "wrong number of arguments"));
-            }
-            for (p, arg) in f.params.iter().zip(actual) {
-                let ty = self.resolve(&p.ty)?;
-                values.push(if p.inout {
-                    let b = self.reserve(arg)?;
-                    if b.ty != ty {
-                        return Err(Diag::error(arg.span, "incompatible inout type"));
+        let named = self.named(name);
+        let mut member = None;
+        let mut base_value = None;
+        let mut base_borrowed = false;
+        if let Some(base) = receiver {
+            if matches!(base.kind, ExprKind::InOut(_)) {
+                if named.is_some() || self.lookup(name).is_some() {
+                    let b = self.reserve(base)?;
+                    base_borrowed = true;
+                    base_value = Some(Value {
+                        ty: b.ty,
+                        code: b.code,
+                    })
+                }
+            } else {
+                let base = self.value(base, None)?;
+                let token = Token {
+                    sym: name,
+                    span: site,
+                    kind: TokenKind::Ident,
+                    line_break_before: false,
+                };
+                if let Union(id) = base.ty {
+                    if self.unions[id]
+                        .iter()
+                        .all(|&t| self.field(t, token).is_ok())
+                    {
+                        member = Some(self.shared_field(id, &base.code, token)?);
                     }
-                    format!("&{}", b.code)
-                } else {
-                    self.expect(arg, ty)?
-                });
+                } else if let Ok((i, field)) = self.field(base.ty, token)
+                    && matches!(field.ty, Function(_) | Overload(_))
+                    && field.access != Access::Alias
+                {
+                    member = Some(Value {
+                        ty: field.ty,
+                        code: format!("{}.f{i}", base.code),
+                    });
+                }
+                base_value = Some(base);
             }
+        }
+        if named.is_some() || member.is_some() || self.lookup(name).is_some() {
+            let callee = if named.is_none() {
+                self.lookup(name)
+                    .cloned()
+                    .map(|b| self.out.temp(b.ty, b.code))
+            } else {
+                None
+            };
+            let mut free = vec![];
+            if let Some((index, _)) = named {
+                for f in self.overloads(index, name) {
+                    free.push(Target::Named(index, f, self.params(index, f)?));
+                }
+            } else if let Some(v) = callee {
+                free.push(Target::Value(v))
+            }
+
+            let base = base_value.map(|v| (v, base_borrowed));
+            let result = self.invoke(free, member, base, args, span)?;
             self.reserved.truncate(saved);
-            let result = self.resolve(&f.result)?;
-            return Ok(self
-                .out
-                .temp(result, format!("fn{id}({})", values.join(", "))));
+            return Ok(result);
         }
         let Some(base) = receiver else {
             if text == "readStdin" && args.is_empty() {
@@ -663,10 +592,16 @@ impl Analyzer<'_> {
             self.reserved.truncate(saved);
             return Ok(self.out.temp(Unit, "0"));
         }
-        let v = self.value(base, None)?;
+        let v = base_value.ok_or_else(|| Diag::error(site, "unknown inout method"))?;
         let s = v.code;
         if text == "len" && args.is_empty() && matches!(v.ty, List(_)) {
             return Ok(self.out.temp(Int, format!("{s}.len")));
+        }
+        if matches!(v.ty.visible(), Record(_)) {
+            return Err(Diag::error(
+                site,
+                format!("no callable member or free function `{text}`"),
+            ));
         }
         if v.ty != Str {
             return Err(Diag::error(
@@ -717,8 +652,231 @@ impl Analyzer<'_> {
         };
         Ok(self.out.temp(ty, expr))
     }
-    fn block(&mut self, exprs: &[Expr]) -> Checked<()> {
-        self.scopes.push(HashMap::new());
+
+    fn invoke(
+        &mut self,
+        free: Vec<Target<'a>>,
+        member: Option<Value>,
+        base: Option<(Value, bool)>,
+        args: &'a [Expr],
+        span: Span,
+    ) -> Checked<Value> {
+        let saved = self.reserved.len();
+        let offset = usize::from(base.is_some());
+        // Select on types and arity before checking any passing modes.
+        let mut candidates = vec![];
+        for (target, skip) in free
+            .into_iter()
+            .map(|t| (t, 0))
+            .chain(member.map(|m| (Target::Value(m), offset)))
+        {
+            match target {
+                Target::Named(index, f, p) => {
+                    candidates.push((Target::Named(index, f, p.clone()), p, skip))
+                }
+                Target::Value(v) => {
+                    if let Function(i) = v.ty {
+                        candidates.push((
+                            Target::Value(v),
+                            self.signatures[i].params.clone(),
+                            skip,
+                        ));
+                    } else if let Overload(id) = v.ty {
+                        for (n, &ty) in self.overloads[id].iter().enumerate() {
+                            let Function(i) = ty else { unreachable!() };
+                            candidates.push((
+                                Target::Value(Value {
+                                    ty,
+                                    code: format!("{}.f{n}", v.code),
+                                }),
+                                self.signatures[i].params.clone(),
+                                skip,
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        if candidates.is_empty() {
+            return Err(Diag::error(span, "expected a function"));
+        }
+        let mut actual = vec![];
+        if let Some(v) = base {
+            actual.push((v.0, v.1, span))
+        }
+        for (i, arg) in args.iter().enumerate() {
+            let hint = candidates
+                .iter()
+                .filter(|(_, params, skip)| params.len() + skip == args.len() + offset)
+                .find_map(|(_, p, skip)| p.get(i + offset - skip).map(|p| p.1));
+            if let ExprKind::Spread(inner) = &arg.kind {
+                let tuple = self.value(inner, None)?;
+                if tuple.ty == Unit {
+                    continue;
+                }
+                let Record(id) = tuple.ty else {
+                    return Err(Diag::error(arg.span, "expected a positional tuple"));
+                };
+                if self.shapes[id].open {
+                    return Err(Diag::error(arg.span, "cannot spread an open tuple"));
+                }
+                for n in 0..self.shapes[id].fields.len() {
+                    let key = Token {
+                        sym: self.syms.intern(&n.to_string()),
+                        span: arg.span,
+                        kind: TokenKind::Ident,
+                        line_break_before: false,
+                    };
+                    let (pos, f) = self
+                        .field(tuple.ty, key)
+                        .map_err(|_| Diag::error(arg.span, "expected a positional tuple"))?;
+                    actual.push((
+                        Value {
+                            ty: f.ty,
+                            code: format!("{}.f{pos}", tuple.code),
+                        },
+                        false,
+                        arg.span,
+                    ))
+                }
+            } else if matches!(arg.kind, ExprKind::InOut(_)) {
+                let b = self.reserve(arg)?;
+                actual.push((
+                    Value {
+                        ty: b.ty,
+                        code: b.code,
+                    },
+                    true,
+                    arg.span,
+                ))
+            } else {
+                actual.push((self.value(arg, hint)?, false, arg.span))
+            }
+        }
+        for (target, params, skip) in &mut candidates {
+            if let Target::Named(_, f, _) = target {
+                for ((p, decl), v) in params.iter_mut().zip(&f.params).zip(&actual[*skip..]) {
+                    if decl.ty.is_none() {
+                        p.1 = v.0.ty
+                    }
+                }
+            }
+        }
+        let fits = |params: &[(bool, Type)], skip: usize| {
+            params.len() + skip == actual.len()
+                && params
+                    .iter()
+                    .zip(&actual[skip..])
+                    .all(|(p, a)| self.accepts(p.1, a.0.ty))
+        };
+        if candidates.len() > 1 {
+            candidates.retain(|(_, p, skip)| fits(p, *skip));
+            if candidates.is_empty() {
+                return Err(Diag::error(span, "no applicable function"));
+            }
+            if candidates.len() > 1 {
+                let both =
+                    candidates.iter().any(|c| c.2 == 1) && candidates.iter().any(|c| c.2 == 0);
+                return Err(Diag::error(
+                    span,
+                    if both {
+                        "ambiguous call: use `(x.f)(...)` or `f(x, ...)`"
+                    } else {
+                        "ambiguous overload"
+                    },
+                ));
+            }
+        }
+        let (target, mut params, skip) = candidates.pop().expect("one applicable call");
+        if params.len() + skip != actual.len() {
+            return Err(Diag::error(span, "wrong number of arguments"));
+        }
+        let mut values = vec![];
+        let mut rows = vec![];
+        for ((mode, ty), (v, borrow, site)) in params.iter_mut().zip(actual.into_iter().skip(skip))
+        {
+            rows.push(v.clone());
+            if *mode != borrow {
+                return Err(Diag::error(
+                    site,
+                    if *mode {
+                        "expected an inout argument"
+                    } else {
+                        "unexpected inout argument"
+                    },
+                ));
+            }
+            if let Target::Named(..) = target
+                && let Record(want) = *ty
+                && let Record(have) = v.ty.storage()
+                && self.accepts(*ty, v.ty)
+                && *ty != v.ty
+            {
+                *ty = View(have, want);
+                values.push(if borrow {
+                    format!("&{}", v.code)
+                } else {
+                    v.code
+                });
+            } else if borrow {
+                if *ty != v.ty {
+                    return Err(Diag::error(site, "incompatible inout type"));
+                }
+                values.push(format!("&{}", v.code));
+            } else {
+                values.push(self.coerce(v, *ty, site)?.code)
+            }
+        }
+        let (ty, code, env) = match target {
+            Target::Named(index, f, _) => {
+                let instance = self.build(index, f, &params, span)?;
+                let env = self.environment(&instance, Lifetime::Call, span)?;
+                (
+                    instance.result.expect("a compiled function has a result"),
+                    format!("fn{}", instance.id),
+                    env,
+                )
+            }
+            Target::Value(v) => {
+                let Function(i) = v.ty else { unreachable!() };
+                (
+                    self.signatures[i].result,
+                    format!("{}.call", v.code),
+                    format!("{}.env", v.code),
+                )
+            }
+        };
+        values.insert(0, env);
+        self.reserved.truncate(saved);
+        let result = self.out.temp(ty, format!("{code}({})", values.join(", ")));
+        if let Row(interface, param) = ty {
+            let Some(original) = rows.get(param) else {
+                return Err(Diag::error(span, "cannot infer the returned open tuple"));
+            };
+            let Record(layout) = original.ty.storage() else {
+                return Err(Diag::error(span, "expected an open tuple argument"));
+            };
+            let restored = self.out.temp(original.ty, &original.code);
+            for (i, f) in self.shapes[interface].fields.iter().enumerate() {
+                if f.access != Access::Variable {
+                    continue;
+                }
+                let Some(pos) = self.shapes[layout]
+                    .fields
+                    .iter()
+                    .position(|v| v.name == f.name)
+                else {
+                    return Err(Diag::error(span, "cannot recover the returned open tuple"));
+                };
+                self.out
+                    .line(format!("{}.f{pos} = {}.f{i};", restored.code, result.code))
+            }
+            return Ok(restored);
+        }
+        Ok(result)
+    }
+    fn block(&mut self, exprs: &'a [Expr]) -> Checked<()> {
+        self.push();
         for expr in exprs {
             self.statement(expr)?;
         }
@@ -726,16 +884,40 @@ impl Analyzer<'_> {
         Ok(())
     }
 
-    fn statement(&mut self, e: &Expr) -> Checked<()> {
+    fn statement(&mut self, e: &'a Expr) -> Checked<()> {
         use ExprKind as E;
         match &e.kind {
             E::Bind { pat, init } => {
-                let v = self.value(init, None)?;
-                if let Pattern::Ident(name) = pat.value {
-                    let code = format!("v{}", self.next_id);
-                    self.next_id += 1;
-                    self.declare(name, pat.span, v.ty, code.clone())?;
-                    self.out.line(format!("{} {code} = {};", v.ty.c(), v.code));
+                if let Pattern::Ident(name) = pat.value
+                    && let E::Lambda(f) = &init.kind
+                {
+                    let (v, borrowed) = self.local_closure(f, init.span)?;
+                    self.destructure(pat, v)?;
+                    if borrowed {
+                        let b = self
+                            .scope()
+                            .vars
+                            .get_mut(&name)
+                            .expect("a lambda was just bound");
+                        b.access = Access::LocalClosure;
+                        b.borrowed = true;
+                    }
+                } else {
+                    let v = self.value(init, None)?;
+                    self.destructure(pat, v)?;
+                }
+                if let Some((file, index)) = self.exit.as_ref().and_then(|e| e.module)
+                    && index + 1 == self.scopes.len()
+                {
+                    let mut names = vec![];
+                    pat.value.names(pat.span, &mut names);
+                    for name in names {
+                        if file.public.contains(&name)
+                            && let Some(b) = self.scope().vars.get_mut(&name.sym)
+                        {
+                            b.public_variable = true
+                        }
+                    }
                 }
             }
             E::Assign { place, op, rhs } => {
@@ -743,14 +925,19 @@ impl Analyzer<'_> {
                 let code = match op {
                     AssignOp::Set => {
                         let v = self.value(rhs, Some(b.ty))?;
-                        if v.ty != b.ty {
+                        if let Union(i) = b.ty
+                            && self.unions[i].contains(&v.ty)
+                        {
+                            self.wrap(b.ty, &v)
+                        } else if v.ty != b.ty {
                             return Err(Diag::error(
                                 rhs.span,
                                 "assignment changes the type of the binding",
                             )
                             .label(b.declaration, "declared here"));
+                        } else {
+                            v.code
                         }
-                        v.code
                     }
                     AssignOp::Add => {
                         if b.ty != Int {
@@ -766,16 +953,18 @@ impl Analyzer<'_> {
                 };
                 self.out.line(format!("{} = {code};", b.code));
             }
+
             E::Return { expr } => {
-                let ty = self
-                    .result
-                    .ok_or_else(|| Diag::error(e.span, "`return` outside a function"))?;
-                let result = match expr {
-                    Some(expr) => self.expect(expr, ty)?,
-                    None if ty == Unit => "0".into(),
-                    _ => return Err(Diag::error(e.span, "missing return value")),
+                let hint = self.exit.as_ref().and_then(|e| e.hint);
+                let value = if let Some(expr) = expr {
+                    self.value(expr, hint)?
+                } else {
+                    Value {
+                        ty: Unit,
+                        code: "0".into(),
+                    }
                 };
-                self.out.line(format!("return {result};"));
+                self.complete(value, e.span, Completion::Explicit)?;
             }
             E::Break { .. } | E::Continue => {
                 let keyword = if matches!(e.kind, E::Continue) {
@@ -823,6 +1012,9 @@ impl Analyzer<'_> {
             }
             E::Match { scrutinee, arms } => {
                 let value = self.value(scrutinee, None)?;
+                if matches!(value.ty, Union(_) | Record(_) | View(..)) {
+                    return self.structural_match(value, arms, e.span);
+                }
                 if value.ty != Scalar {
                     return Err(Diag::error(
                         scrutinee.span,
@@ -849,7 +1041,7 @@ impl Analyzer<'_> {
                 self.block(&unit.value.body.value.exprs)?;
                 self.out.line("} else {");
                 for (i, arm) in rest.iter().enumerate() {
-                    self.scopes.push(HashMap::new());
+                    self.push();
                     let pat = &arm.value.pat;
                     match pat.value {
                         Pattern::Ident(name) => {
@@ -895,4 +1087,9 @@ impl Analyzer<'_> {
         }
         Ok(())
     }
+}
+
+enum Target<'a> {
+    Named(usize, &'a crate::syntax::Function, Vec<(bool, Type)>),
+    Value(Value),
 }

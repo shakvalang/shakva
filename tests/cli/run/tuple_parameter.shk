@@ -1,0 +1,2 @@
+fn area((x: width, y:, ...): (x: int, y: int, ...)) { width * y }
+println(area((y: 7, color: 'red', x: 6)))

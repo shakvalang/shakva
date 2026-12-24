@@ -30,6 +30,13 @@ before failing. The runner compares bytes, including spaces and final
 newlines. Review the diff against the intended behavior before changing
 an expectation.
 
+## Modules
+
+Keep imported dependencies under [modules/](modules/) so discovery runs
+only the entry programs. Imports resolve from each containing source,
+including nested `mod.shk` files. The lexer, parser, checker and emitter
+drivers each build from one entry file and exercise real imports.
+
 ## Lexer examples for bootstrap
 
 [lexer.json](lexer.json) describes the raw output of the

@@ -1,0 +1,8 @@
+math := import 'modules/arithmetic'
+type Multiplier := (fn multiply(int) -> int, ...)
+
+fn apply(m: Multiplier, n: int) { m.multiply(n) }
+
+twice := math.multiplier(2)
+println(apply(twice, 21))
+println(twice.0)

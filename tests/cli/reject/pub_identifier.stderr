@@ -1,4 +1,4 @@
-error: expected `fn` after `pub`
+error: expected a declaration or binding after `pub`
   ┌─ pub_identifier.shk:1:1
   │
 1 │ pub := 1

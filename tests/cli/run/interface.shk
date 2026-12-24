@@ -1,0 +1,16 @@
+type Doubler := (fn double(int) -> int, ...)
+fn run(d: Doubler) { d.double(12) }
+a := mod {
+    pub const factor := 2
+    pub type Point := (x: int, y: int)
+    pub fn double(n: int) { n * factor }
+    pub (width, height) := (3, 4)
+    9
+}
+type Point := a.Point
+fn lengthSquared(p: Point) { p.x * p.x + p.y * p.y }
+b := (double: { x => x * 2 })
+println(run(a))
+println(run(b))
+println(lengthSquared((x: a.width, y: a.height)))
+println(a.factor)

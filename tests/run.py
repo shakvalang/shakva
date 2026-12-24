@@ -12,8 +12,6 @@ import tempfile
 
 TESTS = Path(__file__).resolve().parent
 DEFAULT_COMPILER = TESTS.parent / "target/debug/shkc"
-PARSER = ["shkc/lex.shk", "shkc/parse.shk"]
-CHECKER = [*PARSER, "shkc/check.shk", "shkc/driver.shk"]
 
 
 def run(command, source, *, stdin=False):
@@ -80,14 +78,14 @@ def frontend(compiler, phase, selected=None):
     inputs = sorted(expectations.glob("*.shk"))
     inputs.append(root / "examples/fibonacci.shk")
     if phase == "checker":
-        sources = [*CHECKER, "shkc/check_main.shk"]
+        sources = ["shkc/check_main.shk"]
         inputs.append(TESTS / "cli/run/shadowing.shk")
         for case in ("unknown_name", "unknown_assignment", "out_of_scope",
                      "string_add", "missing_comparison",
                      "duplicate_binding", "string_assignment", "string_add_assign", "shadow_println"):
             inputs.append(TESTS / "cli/reject" / f"{case}.shk")
     else:
-        sources = [*PARSER, "shkc/main.shk"]
+        sources = ["shkc/main.shk"]
     with tempfile.TemporaryDirectory() as directory:
         exe = Path(directory) / phase
         subprocess.run([compiler, *sources, "-o", exe], cwd=root, check=True, timeout=30)
@@ -152,7 +150,7 @@ def check_emitted(emitter, source):
 def emitter_suite(compiler, selected=None):
     with tempfile.TemporaryDirectory() as directory:
         emitter = Path(directory) / "emit"
-        subprocess.run([compiler, *CHECKER, "shkc/emit.shk", "shkc/emit_main.shk", "-o", emitter],
+        subprocess.run([compiler, "shkc/emit_main.shk", "-o", emitter],
                        cwd=TESTS.parent, check=True, timeout=30)
         for source in selected or emitter_inputs():
             try:

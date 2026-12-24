@@ -1,5 +1,5 @@
-type Point := { x: int, y: int }
-type Size := { x: int, y: int }
-fn point() -> Point { { x: 3, y: 5 } }
+type Point := (x: int, y: int)
+type Size := (x: int, y: int)
+fn point() -> Point { (x: 3, y: 5) }
 fn width(size: Size) -> int { size.x }
 println(width(point()))

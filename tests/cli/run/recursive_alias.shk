@@ -1,6 +1,6 @@
-type Node := { text: str, children: [Node] }
-type Tree := { children: [Tree], text: str }
-fn leaf() -> Node { { text: 'leaf', children: [] } }
+type Node := (text: str, children: [Node])
+type Tree := (children: [Tree], text: str)
+fn leaf() -> Node { (text: 'leaf', children: []) }
 fn children(t: Tree) -> [Tree] { t.children }
 root := leaf()
 root.children.push!(leaf())

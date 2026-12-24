@@ -1,0 +1,8 @@
+a := mod { pub n := 1; n }
+b := a
+b.0 = 42
+b.n = 20
+println(a.0)
+println(a.n)
+println(b.0)
+println(b.n)

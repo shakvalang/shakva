@@ -1,0 +1,12 @@
+fn load(skip: bool) {
+    mod {
+        pub version := 15
+        if skip { return }
+        42
+    }
+}
+a := load(true)
+b := load(false)
+println(a.version)
+match a.0 { () => println('skipped'); n => println(n) }
+match b.0 { () => println('skipped'); n => println(n) }

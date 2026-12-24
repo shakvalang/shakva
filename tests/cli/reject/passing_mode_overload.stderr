@@ -1,0 +1,8 @@
+error: duplicate parameter types in overload
+  ┌─ passing_mode_overload.shk:2:4
+  │
+1 │ fn next(a: int) { a }
+  │    ---- first declared here
+2 │ fn next(inout a: int) { a }
+  │    ^^^^
+

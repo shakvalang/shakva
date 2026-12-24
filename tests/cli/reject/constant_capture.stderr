@@ -1,0 +1,6 @@
+error: a constant function cannot capture runtime state
+  ┌─ constant_capture.shk:2:29
+  │
+2 │     mod { pub const read := { => n } }
+  │                             ^^^^^^^^
+

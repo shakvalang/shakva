@@ -1,0 +1,12 @@
+type Task := (fn run() -> int, ...)
+fn run(t: Task) { (t.run)() + 10 }
+task := mod { pub fn run() { 1 } }
+println(run(task))
+println((task.run)())
+calc := mod {
+    pub fn sum(x: int) { x + 1 }
+    pub fn sum(x: int, y: int) { x + y }
+}
+fn sum(x: int) { x }
+println(calc.sum(1))
+println(calc.sum(...(10, 20)))

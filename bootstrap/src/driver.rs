@@ -15,7 +15,7 @@ use std::{
     process::{Command, ExitCode},
 };
 
-/// Compile Shakva files as one package and run it.
+/// Compile and run independent Shakva files in order.
 #[derive(Debug, Parser)]
 pub struct Args {
     /// Source files in execution order.
@@ -53,6 +53,13 @@ pub fn run(args: Args) -> ExitCode {
             report_errors(ci);
             return ExitCode::FAILURE;
         };
+        if let Some(output) = &args.output
+            && let Ok(dest) = output.canonicalize()
+            && ci.sm.get_by_path(&dest).is_some()
+        {
+            eprintln!("error: executable would overwrite a source file");
+            return ExitCode::FAILURE;
+        }
         match build_and_run(&program, args.output) {
             Ok(code) => code,
             Err(error) => {

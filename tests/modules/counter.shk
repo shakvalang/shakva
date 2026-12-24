@@ -1,0 +1,5 @@
+println('init')
+hidden := 5
+pub count := 0
+pub fn add(n: int) { n + hidden }
+42;

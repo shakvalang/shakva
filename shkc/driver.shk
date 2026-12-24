@@ -1,4 +1,10 @@
-fn diagnostic(level: str, span: Span, message: str, name: str) -> unit {
+lex := import 'lex'
+parser := import 'parse'
+checker := import 'check'
+pub type Span := lex.Span
+pub type CheckedNode := checker.CheckedNode
+
+pub fn diagnostic(level: str, span: Span, message: str, name: str) -> unit {
     eprint(level)
     eprint(' ')
     eprint(span.start)
@@ -15,8 +21,8 @@ fn diagnostic(level: str, span: Span, message: str, name: str) -> unit {
 }
 
 # Read one file from stdin. Exit with diagnostics before passing an invalid tree to a consumer.
-fn readChecked() -> CheckedNode {
-    parsed := parseFile(readStdin(), 0)
+pub fn readChecked() -> CheckedNode {
+    parsed := parser.parseFile(readStdin(), 0)
     if parsed.errors.len() != 0 {
         i := 0
         while i < parsed.errors.len() {
@@ -27,7 +33,7 @@ fn readChecked() -> CheckedNode {
         exit(1)
     }
 
-    result := checkFile(parsed.tree)
+    result := checker.checkFile(parsed.tree)
     if result.errors.len() != 0 {
         i := 0
         while i < result.errors.len() {

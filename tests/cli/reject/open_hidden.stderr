@@ -1,0 +1,6 @@
+error: unknown field `y`
+  ┌─ open_hidden.shk:1:31
+  │
+1 │ fn move(p: (x: int, ...)) { p.y }
+  │                               ^
+

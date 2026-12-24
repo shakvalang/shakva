@@ -7,16 +7,16 @@ pub fn parseFile(input) {
         start := lexer.pos
         token := nextToken(inout lexer)
         match token {
-            { kind: 'WS', text: _, span: _ } => continue
-            { kind: 'Comment', text: _, span: _ } => continue
-            { kind: 'StrLit', text, span: _, terminated: true } => {
+            (kind: 'WS', text: _, span: _) => continue
+            (kind: 'Comment', text: _, span: _) => continue
+            (kind: 'StrLit', text:, span: _, terminated: true) => {
                 checkEscapes(input, start, text, inout errors)
             }
             _ => {}
         }
         match lexicalError(token) {
             () => {}
-            message => errors.push!({ message, span: token.span })
+            message => errors.push!((message:, span: token.span))
         }
         tokens.push!(token)
         if token.kind == 'Eof' {
@@ -24,9 +24,9 @@ pub fn parseFile(input) {
         }
     }
 
-    parseCtx := { tokens, pos: 0, errors }
+    parseCtx := (tokens:, pos: 0, errors:)
     items := parseFileImpl(inout parseCtx)
-    { items, errors: parseCtx.errors }
+    (items:, errors: parseCtx.errors)
 }
 
 # Check complete literals once, keeping the spelling for the syntax tree.
@@ -37,7 +37,7 @@ fn checkEscapes(input, pos, text, inout errors) {
         if escaped {
             if not validEscape(c) {
                 span := input.span(pos - 1, end)  # Include the one-byte backslash.
-                errors.push!({ message: 'unknown escape sequence', span })
+                errors.push!((message: 'unknown escape sequence', span:))
             }
             escaped = false
         } elif c == '\\' {
@@ -53,8 +53,8 @@ fn validEscape(c) {
 
 fn lexicalError(token: Token) -> str | unit {
     match token {
-        { kind: 'Unknown', text: _, span: _ } => 'unknown character'
-        { kind: 'StrLit', text: _, span: _, terminated: false } => {
+        (kind: 'Unknown', text: _, span: _) => 'unknown character'
+        (kind: 'StrLit', text: _, span: _, terminated: false) => {
             'unterminated string literal'
         }
         _ => ()
@@ -75,7 +75,7 @@ fn parseFileImpl(inout ctx) {
         }
         item := try {
             parseFileItem(inout ctx)
-        } catch { parseError } {
+        } catch (parseError:) {
             if lexicalError(firstToken(ctx)) is unit {
                 ctx.errors.push!(parseError)
             }
@@ -86,7 +86,7 @@ fn parseFileImpl(inout ctx) {
         if not atEof(ctx) and not seeingSemi(ctx) {
             token := firstToken(ctx)
             if lexicalError(token) is unit {
-                ctx.errors.push!({ message: 'expected a newline or `;`', span: token.span })
+                ctx.errors.push!((message: 'expected a newline or `;`', span: token.span))
             }
             recover(inout ctx)
         } elif seeingSemi(ctx) {
@@ -110,7 +110,7 @@ fn parseFileItem(inout ctx) {
     match firstToken(ctx).kind {
         'const' => parseConstDecl(inout ctx)
         'type' => parseTypeDecl(inout ctx)
-        'pub' => parseFnDecl(inout ctx)
+        'pub' => parsePublicDeclarationOrBinding(inout ctx)
         'fn' => parseFnDecl(inout ctx)
         _ => parseExpr(inout ctx)
     }
@@ -118,12 +118,12 @@ fn parseFileItem(inout ctx) {
 
 fn parseExpr(inout ctx) {
     match tryAssignPrefix(inout ctx) {
-        { lhs, op } => return { lhs, op, rhs: parseExpr(inout ctx) }
+        (lhs:, op:) => return (lhs:, op:, rhs: parseExpr(inout ctx))
         () => {}
     }
 
     match tryBindPattern(inout ctx) {
-        { lhs } => ({ lhs, rhs: parseExpr(inout ctx) })
+        (lhs:) => (lhs:, rhs: parseExpr(inout ctx))
         () => parseExprMinBp(inout ctx, 0)
     }
 }
@@ -136,7 +136,7 @@ fn tryAssignPrefix(inout ctx) {
     if firstToken(ctx).kind != 'Ident' {
         return ()
     }
-    probe := { tokens: ctx.tokens, pos: ctx.pos }
+    probe := (tokens: ctx.tokens, pos: ctx.pos)
     name := eat(inout probe)
     fields := []
     while firstToken(probe).kind == '.' {
@@ -151,7 +151,7 @@ fn tryAssignPrefix(inout ctx) {
     if firstToken(probe).kind is AssignOp {
         op := eat(inout probe)
         ctx.pos = probe.pos
-        return { lhs: { name, fields }, op }
+        return (lhs: (name:, fields:), op:)
     }
     ()
 }
@@ -160,7 +160,7 @@ fn tryAssignPrefix(inout ctx) {
 # returns () on a mismatch. A successful parse returns a pattern node
 # even for the empty tuple. Keep speculative diagnostics local until :=.
 fn tryBindPattern(inout ctx) {
-    probe := { tokens: ctx.tokens, pos: ctx.pos, errors: [] }
+    probe := (tokens: ctx.tokens, pos: ctx.pos, errors: [])
     match tryParsePat(inout probe) {
         () => ()
         pattern if firstToken(probe).kind == ':=' => {
@@ -169,7 +169,7 @@ fn tryBindPattern(inout ctx) {
             for error in probe.errors {
                 ctx.errors.push!(error)
             }
-            ({ lhs: pattern })
+            (lhs: pattern)
         }
         _ => ()
     }

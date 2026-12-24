@@ -1,0 +1,3 @@
+fn read() { n }
+f := read
+n := 1

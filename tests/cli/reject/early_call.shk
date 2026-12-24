@@ -1,0 +1,4 @@
+fn foo() { bar() }
+fn bar() { n }
+foo()
+n := 1

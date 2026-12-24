@@ -1,0 +1,7 @@
+fn load() { import '../../modules/counter' }
+if false { load() }
+i := 0
+while i < 2 {
+    load()
+    i += 1
+}

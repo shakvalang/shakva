@@ -1,0 +1,8 @@
+error: mutable capture may escape
+  ┌─ escaping_lambda.shk:3:5
+  │
+2 │     count := 0
+  │     ----- captured here
+3 │     { => count += 1; count }
+  │     ^^^^^^^^^^^^^^^^^^^^^^^^
+

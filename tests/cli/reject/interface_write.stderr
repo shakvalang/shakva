@@ -1,0 +1,6 @@
+error: incompatible inout type
+  ┌─ interface_write.shk:3:8
+  │
+3 │ change(inout a)
+  │        ^^^^^^^
+

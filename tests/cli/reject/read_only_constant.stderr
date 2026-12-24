@@ -1,0 +1,6 @@
+error: cannot modify a read-only member
+  ┌─ read_only_constant.shk:2:3
+  │
+2 │ m.n += 1
+  │   ^
+

@@ -1,3 +1,6 @@
+parser := import 'parse'
+type Node := parser.Node
+
 fn dump(tree: Node, depth: int) -> unit {
     i := 0
     while i < depth {
@@ -21,7 +24,7 @@ fn dump(tree: Node, depth: int) -> unit {
     }
 }
 
-parsed := parseFile(readStdin(), 0)
+parsed := parser.parseFile(readStdin(), 0)
 if parsed.errors.len() == 0 {
     dump(parsed.tree, 0)
 } else {

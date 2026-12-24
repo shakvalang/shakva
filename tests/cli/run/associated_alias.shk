@@ -1,0 +1,7 @@
+type API := (type Item := (id: int), fn read(Item) -> int, ...)
+fn use(api: API) { api.read((id: 5)) }
+a := mod {
+    pub type Item := (id: int)
+    pub fn read(x: Item) { x.id }
+}
+println(use(a))

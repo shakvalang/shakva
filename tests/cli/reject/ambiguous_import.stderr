@@ -1,0 +1,6 @@
+error: ambiguous import: both `../../modules/both.shk` and `../../modules/both/mod.shk` exist
+  ┌─ ambiguous_import.shk:1:1
+  │
+1 │ import '../../modules/both'
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+

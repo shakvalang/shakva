@@ -114,7 +114,7 @@ def check_lexer(compiler):
         check_case(case, fixed, tags)
     with tempfile.TemporaryDirectory() as directory:
         exe = Path(directory) / "tokens"
-        subprocess.run([compiler, "shkc/lex.shk", "tests/tokens.shk", "-o", exe],
+        subprocess.run([compiler, "tests/tokens.shk", "-o", exe],
                        cwd=ROOT, check=True, timeout=30)
         for case in cases:
             check_output(exe, case["source"].encode(), case["tokens"])

@@ -6,6 +6,7 @@ use crate::{
 use TokenKind::*;
 use unicode_ident::{is_xid_continue, is_xid_start};
 
+#[derive(Clone)]
 pub(crate) struct Lexer<'a> {
     rest: &'a str,
     pos: BytePos,
@@ -51,6 +52,8 @@ impl<'a> Lexer<'a> {
                     .unwrap_or(self.rest.len());
                 let kind = match &self.rest[..len] {
                     "_" => Wildcard,
+                    "import" => ImportKw,
+                    "mod" => ModKw,
                     "const" => ConstKw,
                     "type" => TypeKw,
                     "pub" => PubKw,
@@ -83,6 +86,7 @@ impl<'a> Lexer<'a> {
                 (kind, len)
             }
             Some('\'') => string_token(self.rest),
+            Some('.') if self.rest.starts_with("...") => (Ellipsis, 3),
             Some('.') => (Dot, 1),
             Some('0'..='9') => (
                 Literal(LitConstKind::Int { base: Base::Dec }),
@@ -96,6 +100,8 @@ impl<'a> Lexer<'a> {
             Some('+') if self.rest.starts_with("+=") => (PlusEq, 2),
             Some(c) => (
                 match c {
+                    '|' => Pipe,
+                    '*' => Star,
                     '+' => Plus,
                     '-' => Minus,
                     ':' => Colon,

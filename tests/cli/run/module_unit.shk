@@ -1,0 +1,6 @@
+m := mod {}
+() := m.0
+pub result := 5
+value := mod { pub result := 2; 7 }
+println(value.result)
+println(value.0)

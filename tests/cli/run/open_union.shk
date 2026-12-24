@@ -1,0 +1,9 @@
+type Point := (x: int, ...)
+fn choose(a: Point, b: Point, first: bool) {
+    if first { a } else { b }
+}
+p := choose((x: 1, y: 2), (x: 3, z: 4), true)
+match p {
+    (y:, ...) => println(y)
+    (z:, ...) => println(z)
+}

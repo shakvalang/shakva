@@ -1,0 +1,6 @@
+error: cannot modify a read-only member
+  ┌─ interface_read_only.shk:1:46
+  │
+1 │ fn change(inout m: (fn f() -> int, ...)) { m.f = { => 3 } }
+  │                                              ^
+

@@ -1,0 +1,3 @@
+fn factory(n: int) {
+    mod { pub const read := { => n } }
+}

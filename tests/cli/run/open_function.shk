@@ -1,0 +1,11 @@
+type Point := (x: int, ...)
+fn move(p: Point) {
+    p.x += 1
+    p
+}
+m := mod { pub translate := move }
+a := (x: 10, y: 20)
+b := m.translate(a)
+println(b.x)
+println(b.y)
+println(a.x)

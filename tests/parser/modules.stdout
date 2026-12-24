@@ -1,0 +1,50 @@
+File 0..301
+  Type 0..79 Math
+    TupleType 13..79
+      TypeName 14..17 int
+      FnMember 19..39 twice
+        FunctionType 27..39
+          TypeName 28..31 int
+          TypeName 36..39 int
+      TypeMember 41..54 N
+        TypeName 51..54 int
+      ConstMember 56..73 factor
+        IntLit 72..73 2
+      Open 75..78
+  Bind 80..279 :=
+    Pattern 80..83 lib
+    Module 87..279
+      PubType 97..114 N
+        TypeName 111..114 int
+      PubConst 119..140 factor
+        IntLit 139..140 2
+      PubBind 145..190 :=
+        TuplePattern 149..168
+          FieldPattern 150..152 x
+          FieldPattern 154..162 y
+            Pattern 157..162 label
+          Open 164..167
+        Tuple 172..190
+          Field 173..177 x
+            IntLit 176..177 2
+          Field 179..183 y
+            IntLit 182..183 3
+          Field 185..189 z
+            IntLit 188..189 4
+      PubBind 195..221 :=
+        Pattern 199..205 nested
+        Import 209..221 'lib'
+      PubBind 226..263 :=
+        Pattern 230..235 twice
+        Lambda 239..263
+          Param 241..247
+            Pattern 241..242 n
+            TypeName 244..247 int
+          Infix 251..261 *
+            Ident 251..252 n
+            Ident 255..261 factor
+      Return 268..277
+        IntLit 275..277 42
+  Type 280..300 Number
+    TypeName 295..300 lib
+      TypeName 299..300 N

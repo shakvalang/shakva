@@ -1,5 +1,9 @@
 [
   {
+    "source": "import mod module",
+    "tokens": [["import", 6], ["WS", 7], ["mod", 10], ["WS", 11], ["Ident", 17], ["Eof", 17]]
+  },
+  {
     "source": "",
     "tokens": [["Eof", 0]]
   },

@@ -1,0 +1,2 @@
+pub port := 80
+pub fn read() { port }

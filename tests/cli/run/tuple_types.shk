@@ -1,0 +1,12 @@
+type Has := (type Point := (x: int), const factor := 2, ...)
+fn read(m: Has) { m.factor }
+m := mod {
+    pub type Point := (x: int)
+    pub const factor := 2
+}
+println(read(m))
+t := (tag: 'ok', location: (x: 10, y: 20))
+(location: (y: height, x:), tag:) := t
+println(tag)
+println(x)
+println(height)

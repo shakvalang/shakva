@@ -1,0 +1,5 @@
+n := 0
+inc := { => n += 1 }
+inc()
+inc()
+println(n)

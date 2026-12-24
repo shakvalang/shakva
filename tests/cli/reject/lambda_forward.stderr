@@ -1,0 +1,6 @@
+error: unknown name `value`
+  ┌─ lambda_forward.shk:1:11
+  │
+1 │ f := { => value }
+  │           ^^^^^
+

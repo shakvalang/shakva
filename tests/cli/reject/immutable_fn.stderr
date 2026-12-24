@@ -1,0 +1,6 @@
+error: cannot modify a named function
+  ┌─ immutable_fn.shk:2:1
+  │
+2 │ square = { x => x }
+  │ ^^^^^^
+

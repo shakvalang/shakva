@@ -1,0 +1,2 @@
+println((import '../../modules/both.shk').0)
+println((import '../../modules/both/mod.shk').0)

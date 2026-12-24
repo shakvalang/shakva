@@ -1,0 +1,11 @@
+fn adder(x: int) { { y => x + y } }
+count := 0
+fn increment() { count += 1 }
+increment()
+println(count)
+f := adder(2)
+println(f(10))
+t := (calc: f)
+t.calc = adder(5)
+println(t.calc(10))
+println(f(10))

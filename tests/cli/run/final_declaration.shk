@@ -1,0 +1,6 @@
+m := mod {
+    42
+    pub fn one() { 1 }
+}
+println(m.0)
+println(m.one())

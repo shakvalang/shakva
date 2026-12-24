@@ -1,0 +1,6 @@
+fn foo() { bar() }
+fn bar() { n }
+n := 2
+println(foo())
+return
+println(0)

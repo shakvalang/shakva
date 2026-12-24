@@ -1,0 +1,8 @@
+error: assignment changes the type of the binding
+  ┌─ open_replace.shk:2:32
+  │
+2 │ fn reset(inout p: Point) { p = (x: 0) }
+  │                -               ^^^^^^
+  │                │                
+  │                declared here
+

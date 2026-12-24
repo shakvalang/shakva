@@ -1,0 +1,8 @@
+error: mutable capture may escape
+  ┌─ public_capture.shk:2:8
+  │
+1 │ pub port := 80
+  │     ---- captured here
+2 │ pub fn read() { port }
+  │        ^^^^
+

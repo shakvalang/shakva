@@ -1,0 +1,10 @@
+type Math := (int, fn twice(int) -> int, type N := int, const factor := 2, ...)
+lib := mod {
+    pub type N := int
+    pub const factor := 2
+    pub (x:, y: label, ...) := (x: 2, y: 3, z: 4)
+    pub nested := import 'lib'
+    pub twice := { n: int => n * factor }
+    return 42
+}
+type Number := lib.N

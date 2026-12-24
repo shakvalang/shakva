@@ -1,0 +1,4 @@
+pub fn read() { other() }
+fn other() { n }
+if true { return }
+n := 10

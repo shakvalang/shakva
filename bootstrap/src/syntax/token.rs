@@ -46,6 +46,10 @@ pub enum TokenKind {
     InKw,
     /// `inout`.
     InoutKw,
+    ImportKw,
+    ModKw,
+    Ellipsis,
+    Pipe,
     /// `is`.
     IsKw,
     /// `match`.
