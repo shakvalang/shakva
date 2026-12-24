@@ -124,18 +124,21 @@ An *assignment* replaces the value associated with an identity.
 ## References
 
 A *reference* is a value with a *target identity* and a set of
-*access permissions*. The permissions determine which operations
-the reference allows on the value currently associated with its
-target. A reference that allows assignment also allows reading.
+*access permissions*. Every reference allows reading the value
+currently associated with its target.
+
+A reference is either *read-only* or *read-write*. A read-only
+reference allows only reading. A read-write reference also allows
+assignment to its target.
 
 Two references are identical if and only if they have the same
 target identity and the same permissions. Assignment changes
 neither the target nor the permissions of a reference.
 
-For example, suppose two references to the same variable both
-allow reading but only one allows assignment. They are distinct
-values. After assigning `42` to the variable, reading through
-either reference yields `42`.
+For example, a read-only reference and a read-write reference to
+the same variable are distinct values. After assigning `42` through
+the read-write reference, reading through either reference yields
+`42`.
 
 A reference can exist only in the phase to which its target identity
 belongs.
