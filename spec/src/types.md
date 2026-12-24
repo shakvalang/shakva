@@ -231,8 +231,14 @@ The empty tuple `()` belongs to every list type. It is the only
 tuple whose elements all belong to ⊥, so L(⊥) is identical to the
 [unit type](basic-concepts.md#types).
 
-List types are covariant in their element type. If *A* is a subtype
-of *B*, then L(*A*) is a subtype of L(*B*).
+List types are covariant in their element type. L(*A*) is a subtype
+of L(*B*) if and only if *A* is a subtype of *B*. If a value *v*
+belongs to *A* but lies outside *B*, the one-element tuple (*v*,)
+belongs to L(*A*) but lies outside L(*B*).
+
+L(*A*) ∩ L(*B*) is identical to L(*A* ∩ *B*). If *A* and *B* are
+disjoint, the only value common to L(*A*) and L(*B*) is the empty
+tuple `()`.
 
 A list can contain elements of different types. For example,
 `(3, true)` belongs to L(`int` ∪ `bool`) but belongs to neither
@@ -253,6 +259,9 @@ exactly `()`, while ⊥ⁿ is empty for every positive *n*.
 
 The list type L(*T*) is the union of *T*ⁿ over all nonnegative
 integers *n*. Array types of different lengths are disjoint.
+
+Since ⊤ⁿ contains exactly the tuples of length *n*, the intersection
+L(*T*) ∩ ⊤ⁿ is identical to *T*ⁿ.
 
 ### Variadic tuple types
 
@@ -280,3 +289,8 @@ to L(*T*) ∖ *U*, where *U* is the unit type.
 
 If the tail element type is ⊥, the tail must be empty. For example,
 (`bool`, `int`, …⊥) is identical to (`bool`, `int`).
+
+Phase restrictions can also require an empty tail.
+Suppose `t` is a type value and `r` is a reference to a runtime
+identity. No phase admits both `t` and `r`, so ({*t*}, …{*r*}) is
+identical to ({*t*},) even though {*r*} is nonempty.
