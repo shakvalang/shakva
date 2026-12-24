@@ -137,14 +137,18 @@ neither the target nor the permissions of a reference.
 
 Converting a read-write reference to a read-only reference requires
 an explicit operation. The result has the same target identity.
-The original reference retains its permissions. Using a reference
-as a value of a [supertype](#types) preserves its permissions.
+The original reference retains its permissions. A read-only
+reference cannot be converted to a read-write reference.
+
+A reference retains its permissions both when used as a value of
+a [supertype](#types) and when shown to belong to a more specific
+type.
 
 For example, suppose `w` is a read-write reference to a variable
 and `r` is the result of explicitly converting `w` to a read-only
 reference. The two references are distinct values. After assigning
 `42` through `w`, reading through `r` yields `42`. Assignment through
-`r` is invalid.
+`r` is invalid. The program can still assign through `w`.
 
 A reference can exist only in the phase to which its target identity
 belongs.
