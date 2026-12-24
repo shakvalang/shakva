@@ -135,10 +135,16 @@ Two references are identical if and only if they have the same
 target identity and the same permissions. Assignment changes
 neither the target nor the permissions of a reference.
 
-For example, a read-only reference and a read-write reference to
-the same variable are distinct values. After assigning `42` through
-the read-write reference, reading through either reference yields
-`42`.
+Converting a read-write reference to a read-only reference requires
+an explicit operation. The result has the same target identity.
+The original reference retains its permissions. Using a reference
+as a value of a [supertype](#types) preserves its permissions.
+
+For example, suppose `w` is a read-write reference to a variable
+and `r` is the result of explicitly converting `w` to a read-only
+reference. The two references are distinct values. After assigning
+`42` through `w`, reading through `r` yields `42`. Assignment through
+`r` is invalid.
 
 A reference can exist only in the phase to which its target identity
 belongs.
