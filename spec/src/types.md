@@ -104,9 +104,15 @@ are distinct values even though they represent the same number.
 
 ## Strings
 
-The values of the string type `str` are exactly the finite sequences of
-[Unicode scalar values](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#D76),
-including the empty sequence.
+Each value of the string type `str` has a finite sequence of
+[Unicode scalar values](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#D76).
+Every such sequence, including the empty sequence, determines exactly
+one string.
+
+Strings and [records](#records) are disjoint categories of values.
+Since every [list](#list-types) is a tuple, `str` is disjoint from
+every list type. In particular, the empty string is distinct from the
+empty tuple `()`.
 
 A Unicode scalar value is a Unicode code point outside the surrogate
 range U+D800 through U+DFFF. The encoding used to store a string
@@ -182,8 +188,8 @@ the type of all records.
 
 A closed record type is the Cartesian product of its field types
 restricted to combinations whose values can all exist in a common
-phase. A *tuple type* is a closed record type with only positional
-fields.
+phase. A *fixed-length tuple type* is a closed record type with only
+positional fields.
 
 For example, the four pairs in (`bool`, `bool`) are `(true, true)`,
 `(true, false)`, `(false, true)` and `(false, false)`.
@@ -207,3 +213,84 @@ with a supertype produces a supertype of the original record type.
 
 Record types distribute over unions in each field. For example,
 (*A* ∪ *B*, *C*) is identical to (*A*, *C*) ∪ (*B*, *C*).
+
+## List types
+
+A *list* is a [tuple](#tuples). Its elements are its positional
+fields, and its length is the number of those fields.
+
+For any type *T*, the *list type* L(*T*) contains exactly the tuples
+of any finite length whose elements all belong to *T*. We use L(*T*)
+as mathematical notation. L(⊤) is the type of all tuples.
+
+For example, the pair `(3, 4)` belongs to both (`int`, `int`) and
+L(`int`). Every list of integers of length two is a pair of integers,
+even when its length becomes known only at runtime.
+
+The empty tuple `()` belongs to every list type. It is the only
+tuple whose elements all belong to ⊥, so L(⊥) is identical to the
+[unit type](basic-concepts.md#types).
+
+List types are covariant in their element type. L(*A*) is a subtype
+of L(*B*) if and only if *A* is a subtype of *B*. If a value *v*
+belongs to *A* but lies outside *B*, the one-element tuple (*v*,)
+belongs to L(*A*) but lies outside L(*B*).
+
+L(*A*) ∩ L(*B*) is identical to L(*A* ∩ *B*). If *A* and *B* are
+disjoint, the only value common to L(*A*) and L(*B*) is the empty
+tuple `()`.
+
+A list can contain elements of different types. For example,
+`(3, true)` belongs to L(`int` ∪ `bool`) but belongs to neither
+L(`int`) nor L(`bool`).
+
+### Fixed-length arrays
+
+For any type *T* and nonnegative integer *n*, the *array type* *T*ⁿ
+is the [fixed-length tuple type](#products-and-subtyping) with *n*
+fields, each of type *T*. As with every tuple, all elements must be
+able to exist in a common phase.
+
+For example, *T*¹ is identical to (*T*,) and *T*² is identical to
+(*T*, *T*). The value `(3, 4)` is an array of two integers.
+
+For every *T*, *T*⁰ is the unit type. In particular, ⊥⁰ contains
+exactly `()`, while ⊥ⁿ is empty for every positive *n*.
+
+The list type L(*T*) is the union of *T*ⁿ over all nonnegative
+integers *n*. Array types of different lengths are disjoint.
+
+Since ⊤ⁿ contains exactly the tuples of length *n*, the intersection
+L(*T*) ∩ ⊤ⁿ is identical to *T*ⁿ.
+
+### Variadic tuple types
+
+A *variadic tuple type* specifies a fixed sequence of required
+element types and a type for each remaining element. A tuple belongs
+to the type if it has all the required elements, each belongs to its
+specified type, and every remaining element belongs to the *tail
+element type*. The tail may be empty.
+
+In mathematical notation, we write … before the tail element type.
+For example, (`bool`, …`int`) contains `(true,)`, `(false, 3)` and
+`(true, 3, 4)`. It excludes `()` because the first element is
+required and `(true, false)` because the second element must be an
+integer.
+
+All elements, including those in the tail, must be able to exist in
+a common [phase](basic-concepts.md#compile-time-and-runtime).
+Only positional fields are allowed. For example, (`bool`, …⊤)
+excludes records with named fields even though the corresponding
+[open record type](#record-types) permits them.
+
+With no required elements, (…*T*) is identical to L(*T*).
+With one required element of type *T*, (*T*, …*T*) is identical
+to L(*T*) ∖ *U*, where *U* is the unit type.
+
+If the tail element type is ⊥, the tail must be empty. For example,
+(`bool`, `int`, …⊥) is identical to (`bool`, `int`).
+
+Phase restrictions can also require an empty tail.
+Suppose `t` is a type value and `r` is a reference to a runtime
+identity. No phase admits both `t` and `r`, so ({*t*}, …{*r*}) is
+identical to ({*t*},) even though {*r*} is nonempty.
