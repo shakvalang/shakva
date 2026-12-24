@@ -150,6 +150,17 @@ reference. The two references are distinct values. After assigning
 `42` through `w`, reading through `r` yields `42`. Assignment through
 `r` is invalid. The program can still assign through `w`.
 
+A reference's permissions apply only to access to its target
+through that reference. Reading yields the stored value unchanged.
+A reference read directly or as part of a composite value retains
+its own permissions.
+
+For example, suppose `slot` holds a read-write reference to a
+variable `count`, and `s` is a read-only reference to `slot`.
+Reading through `s` yields the read-write reference to `count`.
+The program can assign `1` to `count` through that reference.
+It cannot replace the reference in `slot` through `s`.
+
 A reference can exist only in the phase to which its target identity
 belongs.
 
