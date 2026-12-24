@@ -294,3 +294,27 @@ Phase restrictions can also require an empty tail.
 Suppose `t` is a type value and `r` is a reference to a runtime
 identity. No phase admits both `t` and `r`, so ({*t*}, …{*r*}) is
 identical to ({*t*},) even though {*r*} is nonempty.
+
+## Reference types
+
+A *reference type* specifies requirements on a
+[reference's permissions](basic-concepts.md#references) and the
+[storage type](basic-concepts.md#storage-types-and-flow-types)
+of its target identity. A reference belongs to the type if and
+only if it meets those requirements. Assignment to the target
+preserves this membership.
+
+Flow analysis may use the target's flow type to narrow the static
+type of a particular read. This leaves the reference's membership
+in each reference type unchanged.
+
+For example, suppose `r` is a read-only reference to a variable
+`x` whose storage type is `int` ∪ `str`. Let Read(`int`) denote
+the type of references whose target storage type is a subtype
+of `int`.
+
+At a point where the flow type of `x` is `int`, a read through
+`r` can have static type `int`. The reference `r` still lies
+outside Read(`int`) because `int` ∪ `str` is not a subtype of
+`int`. After assigning a string to `x`, reading through the
+same reference yields that string.
