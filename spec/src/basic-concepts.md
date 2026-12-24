@@ -126,7 +126,7 @@ An *assignment* replaces the value associated with an identity.
 A *reference* is a value with a *target identity* and a set of
 *access permissions*. The permissions determine which operations
 the reference allows on the value currently associated with its
-target.
+target. A reference that allows assignment also allows reading.
 
 Two references are identical if and only if they have the same
 target identity and the same permissions. Assignment changes
