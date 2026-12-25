@@ -408,3 +408,42 @@ Every read yields `42`, so `w` belongs to Read(`int`). It lies
 outside ReadOnly(`int`) because it allows assignment. It also
 lies outside ReadWrite(`int`) because assigning any other integer,
 such as `43`, would violate the storage type.
+
+## Function types
+
+Each [function](basic-concepts.md#functions) has a *contract* that
+specifies the type of its argument and the type of its result on
+normal completion. The contract is part of the function value.
+Passing the function as an argument, returning it from a call or
+using it as a value of a supertype preserves its contract.
+
+A function's contract determines which function types it belongs
+to. A caller cannot assume a narrower result type merely because
+the function body always returns a value of that narrower type.
+
+For example, suppose `port` takes the unit value and always returns
+`8080`. A server requires a function that takes the unit value and
+guarantees an integer result.
+
+- If `port` declares a result type of `int` ∪ `str`, it fails this
+  requirement even though its body always returns an integer.
+- If the result type of `port` is declared or inferred to be
+  `int`, it meets the requirement.
+
+### Declared and inferred types
+
+Explicit annotations fix the corresponding parameter and result
+types. Type checking uses these annotations when inferring any
+omitted types. Declared and inferred types have the same force
+in the contract.
+
+The definition is invalid if any omitted parameter or result type
+cannot be inferred or if the body fails to type check under the
+contract. For every argument the contract admits, every result
+on normal completion must belong to the contract's result type.
+
+For example, suppose a function returns its parameter unchanged.
+If the parameter has type `int` ∪ `str`, declaring the result type
+as `int` is invalid. The function would return a string for a
+string argument. If the parameter has type `int`, both `int` and
+`int` ∪ `str` are valid result annotations.
