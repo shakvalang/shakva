@@ -447,3 +447,14 @@ If the parameter has type `int` ∪ `str`, declaring the result type
 as `int` is invalid. The function would return a string for a
 string argument. If the parameter has type `int`, both `int` and
 `int` ∪ `str` are valid result annotations.
+
+When a parameter type is omitted, type inference uses the declared
+result type, if present, to constrain the parameter type through
+the function body.
+
+Suppose the same function declares `int` as its result type and
+omits the type of its parameter. Since it returns the parameter
+unchanged, the parameter type *T* must satisfy *T* ⊆ `int`.
+The inferred type is `int`, the greatest solution under subtyping.
+A narrower type such as {42} would also satisfy the constraint
+but would exclude valid arguments such as `43`.
