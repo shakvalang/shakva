@@ -709,13 +709,25 @@ Both `onClick(42)` and `onClick(())` are valid calls.
 
 ### Branches and function contracts
 
-When branches supply the result of a function, the inferred
-result type is the union of the static types of their results.
-Type inference computes this union separately for each
-[specialization](#checking-definitions-and-specializations).
-Only return paths that remain reachable after resolving
-compile-time control flow contribute to the union. A runtime
-choice between two such paths includes both result types.
+When a function omits its result type, type inference takes the
+union of the static types of the results on all statically
+reachable paths to normal completion. It computes this union
+separately for each
+[specialization](#checking-definitions-and-specializations)
+after resolving compile-time control flow. A runtime choice
+between two such paths includes both result types.
+
+If no path to normal completion is statically reachable, the
+union is empty and the inferred result type is ⊥. A function
+whose only reachable return expression is the literal `()`
+has the [unit type](basic-concepts.md#types) as its result type.
+
+Suppose `panic` has type `str` → ⊥ and the body of `fail` consists
+of the call `panic("Missing port")`. This call
+[cannot complete normally](basic-concepts.md#static-typing),
+so the inferred result type of `fail` is ⊥. If `getPort` returns
+a value of static type `int` when a port is configured and calls
+`fail` otherwise, its inferred result type is `int`.
 
 For example, suppose `defaultValue` takes a type value `T` at
 compile time and omits its result type. Comparisons of `T` with
