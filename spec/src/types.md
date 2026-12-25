@@ -341,3 +341,33 @@ At a point where the flow type of `x` is `int`, a read through
 outside Read(`int`) because `int` ∪ `str` is not a subtype of
 `int`. After assigning a string to `x`, reading through the
 same reference yields that string.
+
+### Read-write reference types
+
+A read-write reference to a variable declared with type *T* always
+belongs to ReadWrite(*T*). We use ReadWrite(*T*) as mathematical
+notation.
+
+For example, suppose a function takes a parameter of type
+ReadWrite(⊤) and assigns the string `"hello"` through it. Consider
+two runtime variables `x` and `y`, both initialized to `42`.
+
+- If `x` is declared with type ⊤, a read-write reference to `x`
+  is a valid argument. After the call, `x` holds `"hello"`.
+- If `y` is declared with type `int`, a read-write reference to `y`
+  is an invalid argument. Storing a string would violate the
+  storage type of `y`.
+
+In general, let *P* be the type of all values that can exist in
+the [phase of the target identity](#storage-types-and-phases).
+A reference belongs to ReadWrite(*T*) if and only if it allows
+assignment and the target's storage type is identical to *T* ∩ *P*.
+
+Now consider a variable declared with type `int` ∪ 𝒯. A read-write
+reference to it belongs to ReadWrite(`int` ∪ 𝒯) in either phase.
+
+- A runtime variable with this declaration can hold only integers.
+  Its storage type is `int`, so the reference also belongs to
+  ReadWrite(`int`).
+- A compile-time variable with the same declaration can also hold
+  type values. The reference therefore lies outside ReadWrite(`int`).
