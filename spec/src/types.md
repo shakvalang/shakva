@@ -521,6 +521,30 @@ accepts `(3, 4)` and returns a record with `x` holding `3` and
 `y` holding `4`. Reversing the names preserves the argument and
 result types but exchanges the values assigned to the two fields.
 
+### Checking definitions and specializations
+
+Checks that are independent of the values of compile-time
+parameters apply when the definition is checked, even if the
+program never specializes it. Checks that require particular
+values may be deferred until [specialization](#compile-time-and-runtime-parameters).
+Each specialization must pass all deferred checks for its
+argument. Failure is a compile-time error.
+
+A definition can be valid even if some values of its compile-time
+parameter type would make specialization fail. Checking the
+definition does not require proving that every specialization
+will succeed.
+
+For example, suppose `repeat` declares its compile-time parameter
+*n* as `int`. The [array type](#fixed-length-arrays) `int`ⁿ requires
+a nonnegative length. Specializing `repeat` with −1 is an error
+even if the resulting function would never be called. The
+definition itself remains valid.
+
+If the body of `repeat` also binds the string `"hello"` to a
+constant declared as `int`, the definition is invalid. Checking
+that binding requires no knowledge of *n*.
+
 ### Function subtyping
 
 In mathematical notation, *A* → *B* describes functions whose
@@ -630,10 +654,12 @@ types. Type checking uses these annotations when inferring any
 omitted types. Declared and inferred types have the same force
 in the contract.
 
-The definition is invalid if any omitted parameter or result type
-cannot be inferred or if the body fails to type check under the
-contract. For every argument the contract admits, every result
-on normal completion must belong to the contract's result type.
+Type checking must infer every omitted parameter and result type
+and verify the body against the contract. Failure invalidates
+the [definition or specialization](#checking-definitions-and-specializations)
+being checked. For every argument the contract admits, every
+result on normal completion must belong to the contract's
+result type.
 
 For example, suppose a function returns its parameter unchanged.
 If the parameter has type `int` ∪ `str`, declaring the result type
