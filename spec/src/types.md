@@ -455,6 +455,26 @@ For example, suppose `Event` is the union of `MouseEvent` and
 `Event` → `Success`. The handler accepts every mouse event,
 and a success is always a valid result.
 
+### The type of all functions
+
+For every type *T*, ⊥ → *T* contains exactly the function values.
+No value belongs to ⊥, so every function satisfies the argument
+and result requirements for this type. In particular,
+⊥ → ⊥ and ⊥ → ⊤ are identical.
+
+For example, suppose `greet` has the contract `str` → `str`.
+It also belongs to ⊥ → `int`. The latter type gives no guarantee
+about the result of `greet("Ada")` because `"Ada"` lies outside ⊥.
+
+Knowing only that `f` has type ⊥ → *T* gives a caller no argument
+value it can safely supply. Even `f()` supplies the
+[unit value](basic-concepts.md#functions) `()`, which lies outside ⊥.
+
+This also shows why the [function subtyping](#function-subtyping)
+condition is sufficient but not necessary. For example,
+(⊥ → `str`) ⊆ (⊥ → `int`) even though `str` is not a subtype of
+`int`.
+
 ### Unions of function types
 
 Suppose the static type of `handler` is the union of
