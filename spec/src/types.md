@@ -412,8 +412,9 @@ such as `43`, would violate the storage type.
 ## Function types
 
 Each [function](basic-concepts.md#functions) has a *contract* that
-specifies the type of its argument and the type of its result on
-normal completion. The contract is part of the function value.
+specifies which arguments it accepts and what it guarantees about
+the result on normal completion. The contract is part of the
+function value.
 Passing the function as an argument, returning it from a call or
 using it as a value of a supertype preserves its contract.
 
@@ -469,6 +470,26 @@ saves a document and returns `()`. If it ignores `event` and no
 other constraint applies, the inferred type of `event` is ⊤.
 Both `onClick(42)` and `onClick(())` are valid calls.
 
-If a function returns its parameter unchanged and both types are
-omitted, the parameter type still constrains the result type.
-The rule for unconstrained parameters therefore does not apply.
+### Polymorphic contracts
+
+A *polymorphic contract* uses type parameters to express guarantees
+that hold for every permitted choice of types. Type checking can
+infer such a contract without explicit type parameters.
+
+For example, suppose `identity` returns its parameter unchanged
+and omits both the parameter type and the result type. The two
+types are linked, so the rule for unconstrained parameters does
+not apply. The inferred contract is ∀*T*. *T* → *T* in mathematical
+notation.
+
+For every type *T*, `identity` accepts arguments of type *T* and
+any result on normal completion belongs to *T*. The same function
+value can be used with different choices of *T* in different calls.
+If `n` has static type `int` and `s` has static type `str`, the
+contract guarantees an integer for `identity(n)` and a string
+for `identity(s)`.
+
+This guarantee also applies to [singleton types](#singleton-types).
+For any argument *v*, take *T* to be {*v*}. The only possible
+result on normal completion is *v* itself. This reasoning requires
+no [type value](basic-concepts.md#type-values) representing {*v*}.
