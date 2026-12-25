@@ -431,6 +431,35 @@ guarantees an integer result.
 - If the result type of `port` is declared or inferred to be
   `int`, it meets the requirement.
 
+### Function values and phases
+
+A function *captures* a [binding](basic-concepts.md#names-and-bindings)
+when it retains that binding from its enclosing lexical environment.
+A function value can exist in a given
+[phase](basic-concepts.md#compile-time-and-runtime) if and only if
+all its captured bindings meet the following requirements in that
+phase.
+
+- For a direct binding, the bound value can exist in the phase.
+- For a binding to an identity, the identity belongs to the phase.
+
+A function with no captures can exist in both phases. The phase
+in which a function is created imposes no further restriction.
+These rules concern where the function value can exist. A call
+must also satisfy the rules for evaluation in its phase.
+
+For example, suppose `makeAdder(10)` runs at compile time and
+returns a function that adds `10` to its argument. Its only
+capture is a direct binding to the integer `10`. The returned
+function belongs to [ℛ](#type-values-and-runtime-values) and
+can be called at runtime with `32` to produce `42`.
+
+Now suppose `makeCounter()` runs at compile time, initializes
+a variable `count` to zero and returns a function that increments
+`count`. The function captures the binding to the compile-time
+identity of `count`. It is compile-time-only even though every
+integer stored in `count` can exist at runtime.
+
 ### Function subtyping
 
 In mathematical notation, *A* → *B* describes functions whose
