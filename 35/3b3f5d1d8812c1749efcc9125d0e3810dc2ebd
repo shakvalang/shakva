@@ -1,0 +1,20 @@
+spec/src/types.md
+  s_0bcb56d54fe892::t_1a689c108a2a89 467
+  s_0bcb56d54fe892::t_54438455d7c392 461-466,468-474
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "353b3f5d1d8812c1749efcc9125d0e3810dc2ebd",
+  "prompts": {},
+  "sessions": {
+    "s_0bcb56d54fe892": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2acf5-8a9e-7340-b3bd-b91b0ccaaf7e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
