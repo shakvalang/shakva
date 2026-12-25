@@ -552,6 +552,34 @@ saves a document and returns `()`. If it ignores `event` and no
 other constraint applies, the inferred type of `event` is ⊤.
 Both `onClick(42)` and `onClick(())` are valid calls.
 
+### Branches and function contracts
+
+When branches supply the result of a function, the inferred
+result type is the union of the static types of their results.
+Type checking can narrow the argument type within each branch.
+These refinements do not introduce separate function types into
+the inferred contract.
+
+A function definition may explicitly declare an
+[intersection of function types](#intersections-of-function-types).
+The body must satisfy each constituent *A* → *B* when checked
+with argument type *A* and expected result type *B*.
+
+For example, suppose `handle` takes an `Event`. Its mouse event
+branch returns coordinates of type `Point` and its keyboard
+event branch returns a key of type `str`. Suppose `Point` and
+`str` are disjoint.
+
+| Contract of `handle` | Type of `handle(m)` for `m` of type `MouseEvent` |
+| --- | --- |
+| Inferred `Event` → (`Point` ∪ `str`) | `Point` ∪ `str` |
+| Declared (`MouseEvent` → `Point`) ∩ (`KeyboardEvent` → `str`) | `Point` |
+
+If the mouse event branch can also return a string, the inferred
+contract stays the same. The declared intersection would make
+the definition invalid because the body would fail to satisfy
+`MouseEvent` → `Point`.
+
 ### Polymorphic contracts
 
 A *polymorphic contract* uses type parameters to express guarantees
