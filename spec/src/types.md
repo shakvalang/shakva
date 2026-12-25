@@ -455,6 +455,34 @@ For example, suppose `Event` is the union of `MouseEvent` and
 `Event` → `Success`. The handler accepts every mouse event,
 and a success is always a valid result.
 
+### Unions of function types
+
+Suppose the static type of `handler` is the union of
+`Event` → `int` and `MouseEvent` → `str`. As above, `Event`
+includes both mouse and keyboard events. Assume the two kinds
+of events are disjoint.
+
+If `m` has static type `MouseEvent`, both alternatives accept it.
+The call `handler(m)` is valid and has type `int` ∪ `str`. If
+`k` has static type `KeyboardEvent`, the call `handler(k)` is
+invalid because only the first alternative guarantees that it
+accepts a keyboard event.
+
+If the two argument types were `MouseEvent` and `KeyboardEvent`,
+their intersection would be ⊥. No argument value would meet both
+requirements.
+
+In general, if `f` has static type (*A* → *B*) ∪ (*C* → *D*),
+`f(x)` is valid without narrowing the type of `f` when the static
+type of `x` is a subtype of *A* ∩ *C*. This rule gives the call
+the result type *B* ∪ *D*.
+
+By [function subtyping](#function-subtyping), each alternative
+is a subtype of (*A* ∩ *C*) → (*B* ∪ *D*). The same inclusion
+therefore holds for their union.
+
+(*A* → *B*) ∪ (*C* → *D*) ⊆ ((*A* ∩ *C*) → (*B* ∪ *D*)).
+
 ### Declared and inferred types
 
 Explicit annotations fix the corresponding parameter and result
