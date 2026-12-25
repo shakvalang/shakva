@@ -255,9 +255,17 @@ supply the same pair. In each call, `x` receives `3` and `y`
 receives `4`.
 
 The argument in both `f()` and `f(())` is the [unit value](#types)
-`()`. The calls `f(42)` and `f((42,))` supply distinct values.
-The first supplies the integer `42` and the second supplies
-the one-element tuple `(42,)`.
+`()`.
+
+Shakva has no variadic parameters. To accept tuples of
+different lengths, a function can use a [list type](types.md#list-types)
+or a [variadic tuple type](types.md#variadic-tuple-types) as its
+argument type.
+
+For example, suppose `sum` accepts exactly the lists of integers.
+The calls `sum()`, `sum((42,))` and `sum(3, 4)` supply lists of
+length zero, one and two, respectively. The call `sum(42)` is
+invalid because its argument is the integer `42`.
 
 All functions, including named functions, are *first-class values*.
 A function can be bound to a name, passed as an argument, returned
