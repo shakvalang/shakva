@@ -496,6 +496,31 @@ of `t`. If `readUser` retains that binding to use the type value
 when called, it is compile-time-only and the runtime call is
 invalid.
 
+### Contracts that depend on compile-time values
+
+The argument and result types of a specialized function can
+depend on any value supplied to a compile-time parameter,
+including an integer, a string, a record or a list. For a given
+specialization, both types must be determined at compile time.
+
+For example, specializing `repeat` with a nonnegative integer *n*
+produces a function that repeats its integer argument *n* times.
+Its contract is `int` → `int`ⁿ in [array notation](#fixed-length-arrays).
+For *n* = 3, the argument `42` yields `(42, 42, 42)`. For *n* = 0,
+the result type is the unit type.
+
+Both sides of the contract can depend on the same value.
+Suppose `label` takes a list of distinct field names at compile
+time. For a list of length *n*, the resulting function accepts
+an array of *n* integers and returns a [closed record](#record-types)
+with exactly those named fields, each of type `int`. Each field
+receives the integer at the corresponding position in the array.
+
+Specializing `label` with `("x", "y")` gives a function that
+accepts `(3, 4)` and returns a record with `x` holding `3` and
+`y` holding `4`. Reversing the names preserves the argument and
+result types but exchanges the values assigned to the two fields.
+
 ### Function subtyping
 
 In mathematical notation, *A* → *B* describes functions whose
