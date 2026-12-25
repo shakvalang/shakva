@@ -239,10 +239,25 @@ belongs to compile time, both the reference and the pair
 
 ## Functions
 
-A *function* is a value that describes a computation with zero or
-more *parameters*. A *call* supplies *arguments* for the parameters
-and performs the computation. If the call completes normally, it
-returns a value.
+A *function* is a value that describes a computation. A *call*
+supplies exactly one value, the *argument*, and performs the
+computation. If the call completes normally, it returns a value.
+
+If evaluating `e` yields a value *v*, the argument in `f(e)` is
+*v* itself. This holds regardless of how the function declares
+its *parameters*. A parameter can receive the whole argument
+or a component of it.
+
+For example, suppose `draw` takes a pair of integers and binds
+its components to the parameters `x` and `y`. If `p` holds
+`(3, 4)`, then `draw(3, 4)`, `draw((3, 4))` and `draw(p)` all
+supply the same pair. In each call, `x` receives `3` and `y`
+receives `4`.
+
+The argument in both `f()` and `f(())` is the [unit value](#types)
+`()`. The calls `f(42)` and `f((42,))` supply distinct values.
+The first supplies the integer `42` and the second supplies
+the one-element tuple `(42,)`.
 
 All functions, including named functions, are *first-class values*.
 A function can be bound to a name, passed as an argument, returned
