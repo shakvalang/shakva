@@ -458,3 +458,17 @@ unchanged, the parameter type *T* must satisfy *T* ⊆ `int`.
 The inferred type is `int`, the greatest solution under subtyping.
 A narrower type such as {42} would also satisfy the constraint
 but would exclude valid arguments such as `43`.
+
+If an omitted parameter type is unconstrained, its inferred type
+is [⊤](#type-algebra). A parameter type is unconstrained if it can
+vary over all types independently of the other parameter types
+and the result type.
+
+For example, suppose `onClick` has a single parameter `event`,
+saves a document and returns `()`. If it ignores `event` and no
+other constraint applies, the inferred type of `event` is ⊤.
+Both `onClick(42)` and `onClick(())` are valid calls.
+
+If a function returns its parameter unchanged and both types are
+omitted, the parameter type still constrains the result type.
+The rule for unconstrained parameters therefore does not apply.
