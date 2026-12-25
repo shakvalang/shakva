@@ -295,6 +295,29 @@ Suppose `t` is a type value and `r` is a reference to a runtime
 identity. No phase admits both `t` and `r`, so ({*t*}, …{*r*}) is
 identical to ({*t*},) even though {*r*} is nonempty.
 
+## Storage types and phases
+
+Let *T* be the declared type of a variable and *P* the type of
+all values that can exist in the phase of its identity. The
+[storage type](basic-concepts.md#storage-types-and-flow-types)
+of that identity is *T* ∩ *P*.
+
+For a runtime identity, *P* is [ℛ](#type-values-and-runtime-values).
+A variable declared with type ⊤ therefore has storage type ℛ at
+runtime. If *T* ∩ *P* is empty, no value can initialize the identity.
+
+The table illustrates the intersection for several types *T*.
+Suppose `r` is a reference to a runtime identity. Its
+[singleton type](#singleton-types) contains only `r`, which can
+exist only at runtime. Every type value can exist only at compile
+time. Integers can exist in both phases.
+
+| *T* | *T* ∩ *P* at compile time | *T* ∩ *P* at runtime |
+| --- | --- | --- |
+| `int` ∪ 𝒯 | `int` ∪ 𝒯 | `int` |
+| `int` ∪ {*r*} | `int` | `int` ∪ {*r*} |
+| 𝒯 | 𝒯 | ⊥ |
+
 ## Reference types
 
 A *reference type* specifies requirements on a

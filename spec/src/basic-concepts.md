@@ -306,6 +306,10 @@ The *storage type* of an identity describes the set of values that
 may be associated with it. It remains fixed even as the associated
 value changes.
 
+If a variable has declared type *T*, the storage type of its
+identity contains exactly the values of *T* that can exist in
+the [phase](#compile-time-and-runtime) of that identity.
+
 The *flow type* of an identity at a particular point in a program
 describes the values that may be associated with it there, taking
 into account the control flow leading to that point. It is always
