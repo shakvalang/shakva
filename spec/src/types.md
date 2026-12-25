@@ -431,6 +431,30 @@ guarantees an integer result.
 - If the result type of `port` is declared or inferred to be
   `int`, it meets the requirement.
 
+### Function subtyping
+
+In mathematical notation, *A* → *B* describes functions whose
+contracts accept every argument of type *A* and guarantee a
+result of type *B* on normal completion of such a call.
+
+Function types are *contravariant* in the argument type and
+*covariant* in the result type. For any types *A*, *B*, *C* and
+*D*, the following condition suffices for subtyping.
+
+If *C* ⊆ *A* and *B* ⊆ *D*, then (*A* → *B*) ⊆ (*C* → *D*).
+
+A caller expecting *C* → *D* can supply any value of *C*. Each
+such value belongs to *A*, so a function of type *A* → *B*
+accepts it. If the call completes normally, its result belongs
+to *B* and therefore to *D*.
+
+For example, suppose `Event` is the union of `MouseEvent` and
+`KeyboardEvent`, and `Result` is the union of `Success` and
+`Failure`. A component that requires a handler of type
+`MouseEvent` → `Result` can use a handler of type
+`Event` → `Success`. The handler accepts every mouse event,
+and a success is always a valid result.
+
 ### Declared and inferred types
 
 Explicit annotations fix the corresponding parameter and result
