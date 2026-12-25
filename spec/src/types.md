@@ -711,6 +711,25 @@ Both `onClick(42)` and `onClick(())` are valid calls.
 
 When branches supply the result of a function, the inferred
 result type is the union of the static types of their results.
+Type inference computes this union separately for each
+[specialization](#checking-definitions-and-specializations).
+Only return paths that remain reachable after resolving
+compile-time control flow contribute to the union. A runtime
+choice between two such paths includes both result types.
+
+For example, suppose `defaultValue` takes a type value `T` at
+compile time and omits its result type. Comparisons of `T` with
+`int` and `str` select the return path at compile time. The
+function returns `0` for `int`, `""` for `str` and `()` otherwise.
+Assume the expressions `0` and `""` have static types `int` and
+`str`, respectively.
+
+| Choice of `T` | Only reachable result | Inferred result type |
+| --- | --- | --- |
+| `int` | `0` | `int` |
+| `str` | `""` | `str` |
+| `bool` | `()` | Unit type |
+
 Type checking can narrow the argument type within each branch.
 These refinements do not introduce separate function types into
 the inferred contract.
