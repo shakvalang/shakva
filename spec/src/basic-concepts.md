@@ -81,12 +81,6 @@ enclosing context. In a runtime context, the expression is
 evaluated at compile time if and only if the program explicitly
 requires it or the language rules require it.
 
-For example, comparing two [type values](#type-values) for
-equality requires compile-time evaluation. When such a comparison
-controls a conditional expression in a runtime context, the
-comparison selects the branch at compile time. The selected
-branch inherits the runtime context of the conditional expression.
-
 Knowing the argument of a call at compile time does not by itself
 determine the phase of the call. Suppose `calculate` increments
 a runtime counter. Each time execution reaches `calculate(42)`
@@ -118,6 +112,35 @@ For example, suppose `t` is a type value. The pair `(42, t)` can exist
 only at compile time because its second component is a type value.
 Extracting `42` from the pair at compile time yields an integer
 that can be used at runtime.
+
+### Choosing a branch
+
+An operation that requires a compile-time-only operand must be
+evaluated at compile time. A value that can exist at runtime
+imposes no such requirement on later uses, even if the program
+computed it at compile time.
+
+A conditional expression selects a branch in the phase of its
+condition. The selected branch inherits the enclosing context
+of the conditional expression.
+
+For example, suppose a conditional expression occurs in a runtime
+context. Let `T` and `str` be [type values](#type-values).
+
+- If the condition directly compares `T` and `str` for equality,
+  the comparison selects the branch at compile time.
+- If a [constant](#constants) named `isString` holds the result
+  of that comparison, using `isString` as the condition selects
+  the branch at runtime by default. The constant holds a Boolean,
+  which can exist in both phases.
+- The same default applies when the condition is a Boolean
+  [compile-time parameter](types.md#compile-time-and-runtime-parameters)
+  named `debug`. Explicitly requiring compile-time evaluation of
+  the condition selects the branch at compile time.
+
+An implementation may eliminate a runtime branch whose outcome
+it knows, but this optimization cannot change which programs
+are valid.
 
 ## Identity and state
 
