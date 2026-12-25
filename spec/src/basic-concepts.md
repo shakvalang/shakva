@@ -123,9 +123,43 @@ An *assignment* replaces the value associated with an identity.
 
 ## References
 
-A *reference* is a value that refers to a particular identity and
-provides access to the value currently associated with it. The
-reference continues to refer to the same identity across assignments.
+A *reference* is a value with a *target identity* and a set of
+*access permissions*. Every reference allows reading the value
+currently associated with its target.
+
+A reference is either *read-only* or *read-write*. A read-only
+reference allows only reading. A read-write reference also allows
+assignment to its target.
+
+Two references are identical if and only if they have the same
+target identity and the same permissions. Assignment changes
+neither the target nor the permissions of a reference.
+
+Converting a read-write reference to a read-only reference requires
+an explicit operation. The result has the same target identity.
+The original reference retains its permissions. A read-only
+reference cannot be converted to a read-write reference.
+
+A reference retains its permissions both when used as a value of
+a [supertype](#types) and when shown to belong to a more specific
+type.
+
+For example, suppose `w` is a read-write reference to a variable
+and `r` is the result of explicitly converting `w` to a read-only
+reference. The two references are distinct values. After assigning
+`42` through `w`, reading through `r` yields `42`. Assignment through
+`r` is invalid. The program can still assign through `w`.
+
+A reference's permissions apply only to access to its target
+through that reference. Reading yields the stored value unchanged.
+A reference read directly or as part of a composite value retains
+its own permissions.
+
+For example, suppose `slot` holds a read-write reference to a
+variable `count`, and `s` is a read-only reference to `slot`.
+Reading through `s` yields the read-write reference to `count`.
+The program can assign `1` to `count` through that reference.
+It cannot replace the reference in `slot` through `s`.
 
 A reference can exist only in the phase to which its target identity
 belongs.
@@ -271,6 +305,10 @@ identical to the empty type.
 The *storage type* of an identity describes the set of values that
 may be associated with it. It remains fixed even as the associated
 value changes.
+
+If a variable has declared type *T*, the storage type of its
+identity contains exactly the values of *T* that can exist in
+the [phase](#compile-time-and-runtime) of that identity.
 
 The *flow type* of an identity at a particular point in a program
 describes the values that may be associated with it there, taking

@@ -294,3 +294,117 @@ Phase restrictions can also require an empty tail.
 Suppose `t` is a type value and `r` is a reference to a runtime
 identity. No phase admits both `t` and `r`, so ({*t*}, …{*r*}) is
 identical to ({*t*},) even though {*r*} is nonempty.
+
+## Storage types and phases
+
+Let *T* be the declared type of a variable and *P* the type of
+all values that can exist in the phase of its identity. The
+[storage type](basic-concepts.md#storage-types-and-flow-types)
+of that identity is *T* ∩ *P*.
+
+For a runtime identity, *P* is [ℛ](#type-values-and-runtime-values).
+A variable declared with type ⊤ therefore has storage type ℛ at
+runtime. If *T* ∩ *P* is empty, no value can initialize the identity.
+
+The table illustrates the intersection for several types *T*.
+Suppose `r` is a reference to a runtime identity. Its
+[singleton type](#singleton-types) contains only `r`, which can
+exist only at runtime. Every type value can exist only at compile
+time. Integers can exist in both phases.
+
+| *T* | *T* ∩ *P* at compile time | *T* ∩ *P* at runtime |
+| --- | --- | --- |
+| `int` ∪ 𝒯 | `int` ∪ 𝒯 | `int` |
+| `int` ∪ {*r*} | `int` | `int` ∪ {*r*} |
+| 𝒯 | 𝒯 | ⊥ |
+
+## Reference types
+
+A *reference type* specifies requirements on a
+[reference's permissions](basic-concepts.md#references) and the
+[storage type](basic-concepts.md#storage-types-and-flow-types)
+of its target identity. A reference belongs to the type if and
+only if it meets those requirements. Assignment to the target
+preserves this membership.
+
+Suppose `w` is a read-write reference to a variable declared with
+type `int`. Explicitly converting `w` to a read-only reference
+yields `r`. Both belong to Read(`int`). Reading through either
+yields an integer. Only `r` belongs to ReadOnly(`int`), and only
+`w` belongs to ReadWrite(`int`). Using `w` as a value of Read(`int`)
+preserves its permission to assign.
+
+The table defines three families of reference types in mathematical
+notation. Let *S* be the target's storage type and *P* the type of
+all values that can exist in the
+[phase of the target identity](#storage-types-and-phases).
+
+| Type | Permissions of the reference | Requirement on *S* |
+| --- | --- | --- |
+| Read(*T*) | Read-only or read-write | *S* is a subtype of *T* |
+| ReadOnly(*T*) | Read-only | *S* is a subtype of *T* |
+| ReadWrite(*T*) | Read-write | *S* is identical to *T* ∩ *P* |
+
+### Reading through a reference
+
+Read(*T*) guarantees that every value read through the reference
+belongs to *T*. ReadOnly(*T*) also excludes assignment through
+that reference. Another reference to the same target may still
+allow assignment.
+
+Flow analysis may use the target's flow type to narrow the static
+type of a particular read. This leaves the reference's membership
+in each reference type unchanged.
+
+For example, suppose `r` is a read-only reference to a variable
+`x` whose storage type is `int` ∪ `str`.
+At a point where the flow type of `x` is `int`, a read through
+`r` can have static type `int`. The reference `r` still lies
+outside Read(`int`) because `int` ∪ `str` is not a subtype of
+`int`. After assigning a string to `x`, reading through the
+same reference yields that string.
+
+### Read-write reference types
+
+A read-write reference to a variable declared with type *T* always
+belongs to ReadWrite(*T*). Its target's storage type is exactly
+*T* ∩ *P*.
+
+For example, suppose a function takes a parameter of type
+ReadWrite(⊤) and assigns the string `"hello"` through it. Consider
+two runtime variables `x` and `y`, both initialized to `42`.
+
+- If `x` is declared with type ⊤, a read-write reference to `x`
+  is a valid argument. After the call, `x` holds `"hello"`.
+- If `y` is declared with type `int`, a read-write reference to `y`
+  is an invalid argument. Storing a string would violate the
+  storage type of `y`.
+
+Now consider a variable declared with type `int` ∪ 𝒯. A read-write
+reference to it belongs to ReadWrite(`int` ∪ 𝒯) in either phase.
+
+- A runtime variable with this declaration can hold only integers.
+  Its storage type is `int`, so the reference also belongs to
+  ReadWrite(`int`).
+- A compile-time variable with the same declaration can also hold
+  type values. The reference therefore lies outside ReadWrite(`int`).
+
+### Subtyping
+
+Read(*T*) and ReadOnly(*T*) are covariant in *T*. If *A* is a
+subtype of *B*, every storage type that is a subtype of *A* is
+also a subtype of *B*.
+
+A reference in ReadWrite(*A*) also belongs to ReadWrite(*B*)
+if and only if *A* ∩ *P* and *B* ∩ *P* are identical for the
+target's phase. Both must equal the same storage type.
+
+ReadOnly(*T*) and ReadWrite(*T*) are disjoint subtypes of Read(*T*).
+Their union can be a proper subtype of Read(*T*).
+
+For example, suppose `w` is a read-write reference to a variable
+whose storage type is the [singleton type](#singleton-types) {42}.
+Every read yields `42`, so `w` belongs to Read(`int`). It lies
+outside ReadOnly(`int`) because it allows assignment. It also
+lies outside ReadWrite(`int`) because assigning any other integer,
+such as `43`, would violate the storage type.
