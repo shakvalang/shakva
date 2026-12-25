@@ -517,3 +517,23 @@ following calls use the same `f` in sequence.
 | --- | --- | --- |
 | `f(42)` | `1` | `42` |
 | `f("hello")` | `2` | `"hello"` |
+
+Now suppose each call to `makePrevious()` returns a function `next`
+with its own history. On its first call, `next` returns its argument.
+On each subsequent call, it returns the argument from the preceding
+call. It saves the current argument for the next call.
+
+A single choice of *T* must cover all the arguments stored and
+returned by the same `next`. For example, take *T* to be
+`int` ∪ `str`. Calling `next(42)` and then `next("hello")` yields
+`42` both times. Both results belong to *T*. Choosing `str`
+independently for the second call would incorrectly guarantee
+a string result.
+
+Let *U* be the [unit type](basic-concepts.md#types). The position
+of ∀ determines which calls can use different choices of *T*.
+
+| Function | Inferred contract | Calls that can differ in *T* |
+| --- | --- | --- |
+| `makeCountedIdentity` | *U* → (∀*T*. *T* → *T*) | Calls to the same `f` |
+| `makePrevious` | ∀*T*. *U* → (*T* → *T*) | Separate calls to `makePrevious` |
