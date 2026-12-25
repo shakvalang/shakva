@@ -493,3 +493,27 @@ This guarantee also applies to [singleton types](#singleton-types).
 For any argument *v*, take *T* to be {*v*}. The only possible
 result on normal completion is *v* itself. This reasoning requires
 no [type value](basic-concepts.md#type-values) representing {*v*}.
+
+### Polymorphism and shared state
+
+A function can return another function with an inferred polymorphic
+contract even when calls to the returned function share mutable
+state. Choosing a type for a call preserves the
+[identity](basic-concepts.md#identity-and-state) and
+[storage type](basic-concepts.md#storage-types-and-flow-types)
+of each shared variable.
+
+For example, suppose `makeCountedIdentity()` initializes a local
+integer variable `count` to zero and returns a function `f`. Each
+call to `f` increments `count`, prints its new value and returns
+the argument unchanged.
+
+The inferred contract of `f` is ∀*T*. *T* → *T*. The choice of *T*
+can vary from call to call because the counter always stores an
+integer and the result comes from the current argument. The
+following calls use the same `f` in sequence.
+
+| Call | Printed value | Result |
+| --- | --- | --- |
+| `f(42)` | `1` | `42` |
+| `f("hello")` | `2` | `"hello"` |
