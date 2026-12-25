@@ -76,11 +76,29 @@ checking the program and performing the computations required by
 the language to prepare it for execution. *Runtime* covers the
 execution of the program.
 
-Evaluation can take place in either phase. The language rules
-determine the phase of each evaluation. An implementation may
-choose when to perform the computation as long as it preserves
-the specified behavior. For example, precomputing the sum `2 + 3`
-leaves the phase of the evaluation unchanged.
+By default, an expression is evaluated in the phase of its
+enclosing context. In a runtime context, the expression is
+evaluated at compile time if and only if the program explicitly
+requires it or the language rules require it.
+
+For example, comparing two [type values](#type-values) for
+equality requires compile-time evaluation. When such a comparison
+controls a conditional expression in a runtime context, the
+comparison selects the branch at compile time. The selected
+branch inherits the runtime context of the conditional expression.
+
+Knowing the argument of a call at compile time does not by itself
+determine the phase of the call. Suppose `calculate` increments
+a runtime counter. Each time execution reaches `calculate(42)`
+in a runtime context, the call increments the counter at runtime.
+Explicitly requiring this call to run at compile time is an error
+because the [counter's identity](#identity-and-state) belongs
+to runtime.
+
+An implementation may choose when to perform a computation as
+long as it preserves the specified behavior. For example,
+precomputing the sum `2 + 3` leaves the phase of the evaluation
+unchanged.
 
 Every value can exist in at least one of the two phases.
 
