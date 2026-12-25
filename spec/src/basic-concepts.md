@@ -277,6 +277,8 @@ A function can be bound to a name, passed as an argument, returned
 from a call or stored in a composite value. Functions can be created
 at compile time or at runtime.
 
+### Function names
+
 A named function definition introduces the function's name as a
 constant bound directly to the function value.
 
@@ -284,6 +286,20 @@ For example, suppose the named function `square` returns the square
 of its argument and `apply(f, x)` calls `f` with `x` and returns
 the result. Then `apply(square, 3)` returns `9`. Assigning another
 function to `square` is invalid because `square` is a constant.
+
+Shakva does not overload function names. Each use of a function
+name [resolves](#scopes) to a single binding site independently
+of the argument type and the expected result type. If a call or
+specialization is invalid, type checking reports an error without
+trying another definition.
+
+For example, suppose an inner function named `load` accepts only
+strings and shadows an outer `load` that accepts integers. Where
+the inner definition is visible, `load(42)` is invalid.
+
+A single function value can have a
+[polymorphic contract](types.md#polymorphic-contracts) or satisfy
+an [intersection of function types](types.md#intersections-of-function-types).
 
 ## Static typing
 
