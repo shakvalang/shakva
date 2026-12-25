@@ -1,0 +1,20 @@
+spec/src/basic-concepts.md
+  s_0bcb56d54fe892::t_5cd9f27f886a89 80-82,85-88
+  s_0bcb56d54fe892::t_de86c7fb829f7a 79,83-84,89-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8b99aa3020e674570cf3692fd0098dff5dd1ed2d",
+  "prompts": {},
+  "sessions": {
+    "s_0bcb56d54fe892": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2acf5-8a9e-7340-b3bd-b91b0ccaaf7e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dmitrii Chizha <chizha.dmitrii@huawei.com>"
+    }
+  }
+}
