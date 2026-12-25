@@ -841,6 +841,11 @@ itself and its enclosing context. The inferred type, which may be
 polymorphic, must be determined without constraints from subsequent
 uses of the defined name outside the definition.
 
+Recursion alone does not require an explicit result type. A
+recursive function may omit its result type if type inference
+can determine it. The inferred contract must also hold for
+recursive calls.
+
 An expression's *expected type* describes the values its context
 accepts. For a call to a polymorphic function, type inference can
 use both the argument's static type and the call's expected type
