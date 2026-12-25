@@ -483,6 +483,36 @@ therefore holds for their union.
 
 (*A* → *B*) ∪ (*C* → *D*) ⊆ ((*A* ∩ *C*) → (*B* ∪ *D*)).
 
+### Intersections of function types
+
+Suppose `handle` has static type
+(`MouseEvent` → `Point`) ∩ (`KeyboardEvent` → `str`). The same
+function satisfies both requirements. On normal completion, it
+returns a point for a mouse event and a string for a keyboard
+event.
+
+If `e` has static type `Event`, the call `handle(e)` is valid
+without first determining which kind of event `e` is. Its result
+type is `Point` ∪ `str`. Where the static type of `e` narrows to
+`MouseEvent`, the result type of `handle(e)` narrows to `Point`.
+
+In general, if `f` has static type (*A* → *B*) ∩ (*C* → *D*),
+`f(x)` is valid whenever the static type of `x` is a subtype of
+*A* ∪ *C*. All applicable guarantees hold simultaneously.
+
+| Static type of `x` is a subtype of | On normal completion, `f(x)` belongs to |
+| --- | --- |
+| *A* | *B* |
+| *C* | *D* |
+| *A* ∪ *C* | *B* ∪ *D* |
+| *A* ∩ *C* | *B* ∩ *D* |
+
+For example, suppose `f` has type
+(`Event` → `int`) ∩ (`MouseEvent` → `str`). For a mouse event,
+a result would have to belong to both `int` and `str`. Their
+intersection is ⊥, so a call with a mouse event
+[cannot complete normally](basic-concepts.md#static-typing).
+
 ### Declared and inferred types
 
 Explicit annotations fix the corresponding parameter and result
