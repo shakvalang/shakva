@@ -527,8 +527,13 @@ Checks that are independent of the values of compile-time
 parameters apply when the definition is checked, even if the
 program never specializes it. Checks that require particular
 values may be deferred until [specialization](#compile-time-and-runtime-parameters).
-Each specialization must pass all deferred checks for its
-argument. Failure is a compile-time error.
+
+During specialization, deferred checks apply only to code that
+remains reachable after resolving compile-time control flow.
+Each applicable check must succeed, or the specialization is a
+compile-time error. A [runtime choice](basic-concepts.md#choosing-a-branch)
+keeps both paths for these checks, even if an optimizer can
+predict the outcome.
 
 A definition can be valid even if some values of its compile-time
 parameter type would make specialization fail. Checking the
@@ -544,6 +549,20 @@ definition itself remains valid.
 If the body of `repeat` also binds the string `"hello"` to a
 constant declared as `int`, the definition is invalid. Checking
 that binding requires no knowledge of *n*.
+
+For example, suppose `serialize` takes a type value `T` at
+compile time and a value `x` of the represented type at runtime.
+If `T` equals `str`, the function returns `escape(x)` immediately.
+Otherwise execution continues with `serializeRecord(x)`, which
+requires a record.
+
+- Comparing `T` directly with `str` selects the branch at compile
+  time. For `str`, the early return makes `serializeRecord(x)`
+  unreachable, so its argument type need not be checked.
+- If a Boolean constant holds the comparison result and the
+  condition reads that constant at runtime, both paths require
+  checking. Specialization for `str` fails because a string
+  cannot serve as the record argument.
 
 ### Function subtyping
 
