@@ -537,3 +537,30 @@ of ∀ determines which calls can use different choices of *T*.
 | --- | --- | --- |
 | `makeCountedIdentity` | *U* → (∀*T*. *T* → *T*) | Calls to the same `f` |
 | `makePrevious` | ∀*T*. *U* → (*T* → *T*) | Separate calls to `makePrevious` |
+
+### Local type inference
+
+Type inference for a definition uses information from the definition
+itself and its enclosing context. The inferred type, which may be
+polymorphic, must be determined without constraints from subsequent
+uses of the defined name outside the definition.
+
+An expression's *expected type* describes the values its context
+accepts. For a call to a polymorphic function, type inference can
+use both the argument's static type and the call's expected type
+to choose types for the function's type parameters.
+
+For example, suppose `register` expects a function of type
+`int` → `int`. In `register(makePrevious())`, this expected type
+determines *T* as `int`. The same choice follows if a constant
+`previous` of declared type `int` → `int` is initialized with
+`makePrevious()`.
+
+If the definition of `previous` omits the annotation and supplies
+no other constraint, it is invalid. The unit argument of
+`makePrevious()` gives no information about *T*. A later call
+such as `previous(42)` cannot supply the missing information.
+
+A constant initialized with `makeCountedIdentity()` needs no
+such annotation. Its inferred type is ∀*T*. *T* → *T*, so each
+call to the returned function can choose its own *T*.
