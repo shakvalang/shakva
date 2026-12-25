@@ -467,17 +467,34 @@ and runtime parameters. A *compile-time parameter* requires its
 value to be determined at compile time. The value of a *runtime
 parameter* may become known only at runtime.
 
-For example, suppose `format` takes a format string at compile
-time and a score at runtime. The program can check the format
-string before the score is known. A string read from user input
-at runtime cannot supply the compile-time parameter.
+An expression supplying both groups of parameters describes two
+[calls](basic-concepts.md#functions), each with one argument.
 
-A value known at compile time may also exist at runtime. In
-particular, the format string can exist in both phases. The
-usual [phase rules for records](#records) still apply. A
-[type value](basic-concepts.md#type-values) and a reference to
-a runtime identity cannot be components of the same argument
-tuple because no phase admits both values.
+1. *Specialization* applies the function at compile time to a
+   single argument supplying the compile-time parameters. On
+   normal completion it produces a function value.
+2. The resulting function takes a separate argument supplying
+   the runtime parameters.
+
+For example, specializing `format` with a format string can check
+the string and produce a function that formats a score. The score
+need only be available when that function is called. Strings can
+exist in both phases, but a string read from user input at runtime
+is too late to supply the specialization argument.
+
+The two arguments need no common phase. Suppose `t` is a
+[type value](basic-concepts.md#type-values) representing `User`,
+and `stream` is a reference to a runtime identity. Specializing
+`deserialize` with `t` produces a function `readUser` whose result
+type is `User`. Calling `readUser(stream)` at runtime supplies
+only the reference. Neither call forms the pair `(t, stream)`, which
+cannot exist in [either phase](#records).
+
+Using `t` to determine the result type of `readUser` does not
+by itself [capture](#function-values-and-phases) the binding
+of `t`. If `readUser` retains that binding to use the type value
+when called, it is compile-time-only and the runtime call is
+invalid.
 
 ### Function subtyping
 

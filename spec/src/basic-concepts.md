@@ -243,6 +243,11 @@ A *function* is a value that describes a computation. A *call*
 supplies exactly one value, the *argument*, and performs the
 computation. If the call completes normally, it returns a value.
 
+A single expression can describe more than one call. For example,
+[specialization](types.md#compile-time-and-runtime-parameters)
+produces a function that the same expression can then call with
+a separate argument.
+
 If evaluating `e` yields a value *v*, the argument in `f(e)` is
 *v* itself. This holds regardless of how the function declares
 its *parameters*. A parameter can receive the whole argument
