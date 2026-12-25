@@ -460,6 +460,25 @@ a variable `count` to zero and returns a function that increments
 identity of `count`. It is compile-time-only even though every
 integer stored in `count` can exist at runtime.
 
+### Compile-time and runtime parameters
+
+A single call expression can supply values for both compile-time
+and runtime parameters. A *compile-time parameter* requires its
+value to be determined at compile time. The value of a *runtime
+parameter* may become known only at runtime.
+
+For example, suppose `format` takes a format string at compile
+time and a score at runtime. The program can check the format
+string before the score is known. A string read from user input
+at runtime cannot supply the compile-time parameter.
+
+A value known at compile time may also exist at runtime. In
+particular, the format string can exist in both phases. The
+usual [phase rules for records](#records) still apply. A
+[type value](basic-concepts.md#type-values) and a reference to
+a runtime identity cannot be components of the same argument
+tuple because no phase admits both values.
+
 ### Function subtyping
 
 In mathematical notation, *A* → *B* describes functions whose
