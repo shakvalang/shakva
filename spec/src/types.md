@@ -408,3 +408,460 @@ Every read yields `42`, so `w` belongs to Read(`int`). It lies
 outside ReadOnly(`int`) because it allows assignment. It also
 lies outside ReadWrite(`int`) because assigning any other integer,
 such as `43`, would violate the storage type.
+
+## Function types
+
+Each [function](basic-concepts.md#functions) has a *contract* that
+specifies which arguments it accepts and what it guarantees about
+the result on normal completion. The contract is part of the
+function value.
+Passing the function as an argument, returning it from a call or
+using it as a value of a supertype preserves its contract.
+
+A function's contract determines which function types it belongs
+to. A caller cannot assume a narrower result type merely because
+the function body always returns a value of that narrower type.
+
+For example, suppose `port` takes the unit value and always returns
+`8080`. A server requires a function that takes the unit value and
+guarantees an integer result.
+
+- If `port` declares a result type of `int` ∪ `str`, it fails this
+  requirement even though its body always returns an integer.
+- If the result type of `port` is declared or inferred to be
+  `int`, it meets the requirement.
+
+### Function values and phases
+
+A function *captures* a [binding](basic-concepts.md#names-and-bindings)
+when it retains that binding from its enclosing lexical environment.
+A function value can exist in a given
+[phase](basic-concepts.md#compile-time-and-runtime) if and only if
+all its captured bindings meet the following requirements in that
+phase.
+
+- For a direct binding, the bound value can exist in the phase.
+- For a binding to an identity, the identity belongs to the phase.
+
+A function with no captures can exist in both phases. The phase
+in which a function is created imposes no further restriction.
+These rules concern where the function value can exist. A call
+must also satisfy the rules for evaluation in its phase.
+
+For example, suppose `makeAdder(10)` runs at compile time and
+returns a function that adds `10` to its argument. Its only
+capture is a direct binding to the integer `10`. The returned
+function belongs to [ℛ](#type-values-and-runtime-values) and
+can be called at runtime with `32` to produce `42`.
+
+Now suppose `makeCounter()` runs at compile time, initializes
+a variable `count` to zero and returns a function that increments
+`count`. The function captures the binding to the compile-time
+identity of `count`. It is compile-time-only even though every
+integer stored in `count` can exist at runtime.
+
+### Compile-time and runtime parameters
+
+A single call expression can supply values for both compile-time
+and runtime parameters. A *compile-time parameter* requires its
+value to be determined at compile time. The value of a *runtime
+parameter* may become known only at runtime.
+
+An expression supplying both groups of parameters describes two
+[calls](basic-concepts.md#functions), each with one argument.
+
+1. *Specialization* applies the function at compile time to a
+   single argument supplying the compile-time parameters. On
+   normal completion it produces a function value.
+2. The resulting function takes a separate argument supplying
+   the runtime parameters.
+
+For example, specializing `format` with a format string can check
+the string and produce a function that formats a score. The score
+need only be available when that function is called. Strings can
+exist in both phases, but a string read from user input at runtime
+is too late to supply the specialization argument.
+
+The two arguments need no common phase. Suppose `t` is a
+[type value](basic-concepts.md#type-values) representing `User`,
+and `stream` is a reference to a runtime identity. Specializing
+`deserialize` with `t` produces a function `readUser` whose result
+type is `User`. Calling `readUser(stream)` at runtime supplies
+only the reference. Neither call forms the pair `(t, stream)`, which
+cannot exist in [either phase](#records).
+
+Using `t` to determine the result type of `readUser` does not
+by itself [capture](#function-values-and-phases) the binding
+of `t`. If `readUser` retains that binding to use the type value
+when called, it is compile-time-only and the runtime call is
+invalid.
+
+### Contracts that depend on compile-time values
+
+The argument and result types of a specialized function can
+depend on any value supplied to a compile-time parameter,
+including an integer, a string, a record or a list. For a given
+specialization, both types must be determined at compile time.
+
+For example, specializing `repeat` with a nonnegative integer *n*
+produces a function that repeats its integer argument *n* times.
+Its contract is `int` → `int`ⁿ in [array notation](#fixed-length-arrays).
+For *n* = 3, the argument `42` yields `(42, 42, 42)`. For *n* = 0,
+the result type is the unit type.
+
+Both sides of the contract can depend on the same value.
+Suppose `label` takes a list of distinct field names at compile
+time. For a list of length *n*, the resulting function accepts
+an array of *n* integers and returns a [closed record](#record-types)
+with exactly those named fields, each of type `int`. Each field
+receives the integer at the corresponding position in the array.
+
+Specializing `label` with `("x", "y")` gives a function that
+accepts `(3, 4)` and returns a record with `x` holding `3` and
+`y` holding `4`. Reversing the names preserves the argument and
+result types but exchanges the values assigned to the two fields.
+
+### Checking definitions and specializations
+
+Checks that are independent of the values of compile-time
+parameters apply when the definition is checked, even if the
+program never specializes it. Checks that require particular
+values may be deferred until [specialization](#compile-time-and-runtime-parameters).
+
+During specialization, deferred checks apply only to code that
+remains reachable after resolving compile-time control flow.
+Each applicable check must succeed, or the specialization is a
+compile-time error. A [runtime choice](basic-concepts.md#choosing-a-branch)
+keeps both paths for these checks, even if an optimizer can
+predict the outcome.
+
+A definition can be valid even if some values of its compile-time
+parameter type would make specialization fail. Checking the
+definition does not require proving that every specialization
+will succeed.
+
+For example, suppose `repeat` declares its compile-time parameter
+*n* as `int`. The [array type](#fixed-length-arrays) `int`ⁿ requires
+a nonnegative length. Specializing `repeat` with −1 is an error
+even if the resulting function would never be called. The
+definition itself remains valid.
+
+If the body of `repeat` also binds the string `"hello"` to a
+constant declared as `int`, the definition is invalid. Checking
+that binding requires no knowledge of *n*.
+
+For example, suppose `serialize` takes a type value `T` at
+compile time and a value `x` of the represented type at runtime.
+If `T` equals `str`, the function returns `escape(x)` immediately.
+Otherwise execution continues with `serializeRecord(x)`, which
+requires a record.
+
+- Comparing `T` directly with `str` selects the branch at compile
+  time. For `str`, the early return makes `serializeRecord(x)`
+  unreachable, so its argument type need not be checked.
+- If a Boolean constant holds the comparison result and the
+  condition reads that constant at runtime, both paths require
+  checking. Specialization for `str` fails because a string
+  cannot serve as the record argument.
+
+### Function subtyping
+
+In mathematical notation, *A* → *B* describes functions whose
+contracts accept every argument of type *A* and guarantee a
+result of type *B* on normal completion of such a call.
+
+Function types are *contravariant* in the argument type and
+*covariant* in the result type. For any types *A*, *B*, *C* and
+*D*, the following condition suffices for subtyping.
+
+If *C* ⊆ *A* and *B* ⊆ *D*, then (*A* → *B*) ⊆ (*C* → *D*).
+
+A caller expecting *C* → *D* can supply any value of *C*. Each
+such value belongs to *A*, so a function of type *A* → *B*
+accepts it. If the call completes normally, its result belongs
+to *B* and therefore to *D*.
+
+For example, suppose `Event` is the union of `MouseEvent` and
+`KeyboardEvent`, and `Result` is the union of `Success` and
+`Failure`. A component that requires a handler of type
+`MouseEvent` → `Result` can use a handler of type
+`Event` → `Success`. The handler accepts every mouse event,
+and a success is always a valid result.
+
+### The type of all functions
+
+For every type *T*, ⊥ → *T* contains exactly the function values.
+No value belongs to ⊥, so every function satisfies the argument
+and result requirements for this type. In particular,
+⊥ → ⊥ and ⊥ → ⊤ are identical.
+
+For example, suppose `greet` has the contract `str` → `str`.
+It also belongs to ⊥ → `int`. The latter type gives no guarantee
+about the result of `greet("Ada")` because `"Ada"` lies outside ⊥.
+
+Knowing only that `f` has type ⊥ → *T* gives a caller no argument
+value it can safely supply. Even `f()` supplies the
+[unit value](basic-concepts.md#functions) `()`, which lies outside ⊥.
+
+This also shows why the [function subtyping](#function-subtyping)
+condition is sufficient but not necessary. For example,
+(⊥ → `str`) ⊆ (⊥ → `int`) even though `str` is not a subtype of
+`int`.
+
+### Unions of function types
+
+Suppose the static type of `handler` is the union of
+`Event` → `int` and `MouseEvent` → `str`. As above, `Event`
+includes both mouse and keyboard events. Assume the two kinds
+of events are disjoint.
+
+If `m` has static type `MouseEvent`, both alternatives accept it.
+The call `handler(m)` is valid and has type `int` ∪ `str`. If
+`k` has static type `KeyboardEvent`, the call `handler(k)` is
+invalid because only the first alternative guarantees that it
+accepts a keyboard event.
+
+If the two argument types were `MouseEvent` and `KeyboardEvent`,
+their intersection would be ⊥. No argument value would meet both
+requirements.
+
+In general, if `f` has static type (*A* → *B*) ∪ (*C* → *D*),
+`f(x)` is valid without narrowing the type of `f` when the static
+type of `x` is a subtype of *A* ∩ *C*. This rule gives the call
+the result type *B* ∪ *D*.
+
+By [function subtyping](#function-subtyping), each alternative
+is a subtype of (*A* ∩ *C*) → (*B* ∪ *D*). The same inclusion
+therefore holds for their union.
+
+(*A* → *B*) ∪ (*C* → *D*) ⊆ ((*A* ∩ *C*) → (*B* ∪ *D*)).
+
+### Intersections of function types
+
+Suppose `handle` has static type
+(`MouseEvent` → `Point`) ∩ (`KeyboardEvent` → `str`). The same
+function satisfies both requirements. On normal completion, it
+returns a point for a mouse event and a string for a keyboard
+event.
+
+If `e` has static type `Event`, the call `handle(e)` is valid
+without first determining which kind of event `e` is. Its result
+type is `Point` ∪ `str`. Where the static type of `e` narrows to
+`MouseEvent`, the result type of `handle(e)` narrows to `Point`.
+
+In general, if `f` has static type (*A* → *B*) ∩ (*C* → *D*),
+`f(x)` is valid whenever the static type of `x` is a subtype of
+*A* ∪ *C*. All applicable guarantees hold simultaneously.
+
+| Static type of `x` is a subtype of | On normal completion, `f(x)` belongs to |
+| --- | --- |
+| *A* | *B* |
+| *C* | *D* |
+| *A* ∪ *C* | *B* ∪ *D* |
+| *A* ∩ *C* | *B* ∩ *D* |
+
+For example, suppose `f` has type
+(`Event` → `int`) ∩ (`MouseEvent` → `str`). For a mouse event,
+a result would have to belong to both `int` and `str`. Their
+intersection is ⊥, so a call with a mouse event
+[cannot complete normally](basic-concepts.md#static-typing).
+
+### Declared and inferred types
+
+Explicit annotations fix the corresponding parameter and result
+types. Type checking uses these annotations when inferring any
+omitted types. Declared and inferred types have the same force
+in the contract.
+
+Type checking must infer every omitted parameter and result type
+and verify the body against the contract. Failure invalidates
+the [definition or specialization](#checking-definitions-and-specializations)
+being checked. For every argument the contract admits, every
+result on normal completion must belong to the contract's
+result type.
+
+For example, suppose a function returns its parameter unchanged.
+If the parameter has type `int` ∪ `str`, declaring the result type
+as `int` is invalid. The function would return a string for a
+string argument. If the parameter has type `int`, both `int` and
+`int` ∪ `str` are valid result annotations.
+
+When a parameter type is omitted, type inference uses the declared
+result type, if present, to constrain the parameter type through
+the function body.
+
+Suppose the same function declares `int` as its result type and
+omits the type of its parameter. Since it returns the parameter
+unchanged, the parameter type *T* must satisfy *T* ⊆ `int`.
+The inferred type is `int`, the greatest solution under subtyping.
+A narrower type such as {42} would also satisfy the constraint
+but would exclude valid arguments such as `43`.
+
+If an omitted parameter type is unconstrained, its inferred type
+is [⊤](#type-algebra). A parameter type is unconstrained if it can
+vary over all types independently of the other parameter types
+and the result type.
+
+For example, suppose `onClick` has a single parameter `event`,
+saves a document and returns `()`. If it ignores `event` and no
+other constraint applies, the inferred type of `event` is ⊤.
+Both `onClick(42)` and `onClick(())` are valid calls.
+
+### Branches and function contracts
+
+When a function omits its result type, type inference takes the
+union of the static types of the results on all statically
+reachable paths to normal completion. It computes this union
+separately for each
+[specialization](#checking-definitions-and-specializations)
+after resolving compile-time control flow. A runtime choice
+between two such paths includes both result types.
+
+If no path to normal completion is statically reachable, the
+union is empty and the inferred result type is ⊥. A function
+whose only reachable return expression is the literal `()`
+has the [unit type](basic-concepts.md#types) as its result type.
+
+Suppose `panic` has type `str` → ⊥ and the body of `fail` consists
+of the call `panic("Missing port")`. This call
+[cannot complete normally](basic-concepts.md#static-typing),
+so the inferred result type of `fail` is ⊥. If `getPort` returns
+a value of static type `int` when a port is configured and calls
+`fail` otherwise, its inferred result type is `int`.
+
+For example, suppose `defaultValue` takes a type value `T` at
+compile time and omits its result type. Comparisons of `T` with
+`int` and `str` select the return path at compile time. The
+function returns `0` for `int`, `""` for `str` and `()` otherwise.
+Assume the expressions `0` and `""` have static types `int` and
+`str`, respectively.
+
+| Choice of `T` | Only reachable result | Inferred result type |
+| --- | --- | --- |
+| `int` | `0` | `int` |
+| `str` | `""` | `str` |
+| `bool` | `()` | Unit type |
+
+Type checking can narrow the argument type within each branch.
+These refinements do not introduce separate function types into
+the inferred contract.
+
+A function definition may explicitly declare an
+[intersection of function types](#intersections-of-function-types).
+The body must satisfy each constituent *A* → *B* when checked
+with argument type *A* and expected result type *B*.
+
+For example, suppose `handle` takes an `Event`. Its mouse event
+branch returns coordinates of type `Point` and its keyboard
+event branch returns a key of type `str`. Suppose `Point` and
+`str` are disjoint.
+
+| Contract of `handle` | Type of `handle(m)` for `m` of type `MouseEvent` |
+| --- | --- |
+| Inferred `Event` → (`Point` ∪ `str`) | `Point` ∪ `str` |
+| Declared (`MouseEvent` → `Point`) ∩ (`KeyboardEvent` → `str`) | `Point` |
+
+If the mouse event branch can also return a string, the inferred
+contract stays the same. The declared intersection would make
+the definition invalid because the body would fail to satisfy
+`MouseEvent` → `Point`.
+
+### Polymorphic contracts
+
+A *polymorphic contract* uses type parameters to express guarantees
+that hold for every permitted choice of types. Type checking can
+infer such a contract without explicit type parameters.
+
+For example, suppose `identity` returns its parameter unchanged
+and omits both the parameter type and the result type. The two
+types are linked, so the rule for unconstrained parameters does
+not apply. The inferred contract is ∀*T*. *T* → *T* in mathematical
+notation.
+
+For every type *T*, `identity` accepts arguments of type *T* and
+any result on normal completion belongs to *T*. The same function
+value can be used with different choices of *T* in different calls.
+If `n` has static type `int` and `s` has static type `str`, the
+contract guarantees an integer for `identity(n)` and a string
+for `identity(s)`.
+
+This guarantee also applies to [singleton types](#singleton-types).
+For any argument *v*, take *T* to be {*v*}. The only possible
+result on normal completion is *v* itself. This reasoning requires
+no [type value](basic-concepts.md#type-values) representing {*v*}.
+
+### Polymorphism and shared state
+
+A function can return another function with an inferred polymorphic
+contract even when calls to the returned function share mutable
+state. Choosing a type for a call preserves the
+[identity](basic-concepts.md#identity-and-state) and
+[storage type](basic-concepts.md#storage-types-and-flow-types)
+of each shared variable.
+
+For example, suppose `makeCountedIdentity()` initializes a local
+integer variable `count` to zero and returns a function `f`. Each
+call to `f` increments `count`, prints its new value and returns
+the argument unchanged.
+
+The inferred contract of `f` is ∀*T*. *T* → *T*. The choice of *T*
+can vary from call to call because the counter always stores an
+integer and the result comes from the current argument. The
+following calls use the same `f` in sequence.
+
+| Call | Printed value | Result |
+| --- | --- | --- |
+| `f(42)` | `1` | `42` |
+| `f("hello")` | `2` | `"hello"` |
+
+Now suppose each call to `makePrevious()` returns a function `next`
+with its own history. On its first call, `next` returns its argument.
+On each subsequent call, it returns the argument from the preceding
+call. It saves the current argument for the next call.
+
+A single choice of *T* must cover all the arguments stored and
+returned by the same `next`. For example, take *T* to be
+`int` ∪ `str`. Calling `next(42)` and then `next("hello")` yields
+`42` both times. Both results belong to *T*. Choosing `str`
+independently for the second call would incorrectly guarantee
+a string result.
+
+Let *U* be the [unit type](basic-concepts.md#types). The position
+of ∀ determines which calls can use different choices of *T*.
+
+| Function | Inferred contract | Calls that can differ in *T* |
+| --- | --- | --- |
+| `makeCountedIdentity` | *U* → (∀*T*. *T* → *T*) | Calls to the same `f` |
+| `makePrevious` | ∀*T*. *U* → (*T* → *T*) | Separate calls to `makePrevious` |
+
+### Local type inference
+
+Type inference for a definition uses information from the definition
+itself and its enclosing context. The inferred type, which may be
+polymorphic, must be determined without constraints from subsequent
+uses of the defined name outside the definition.
+
+Recursion alone does not require an explicit result type. A
+recursive function may omit its result type if type inference
+can determine it. The inferred contract must also hold for
+recursive calls.
+
+An expression's *expected type* describes the values its context
+accepts. For a call to a polymorphic function, type inference can
+use both the argument's static type and the call's expected type
+to choose types for the function's type parameters.
+
+For example, suppose `register` expects a function of type
+`int` → `int`. In `register(makePrevious())`, this expected type
+determines *T* as `int`. The same choice follows if a constant
+`previous` of declared type `int` → `int` is initialized with
+`makePrevious()`.
+
+If the definition of `previous` omits the annotation and supplies
+no other constraint, it is invalid. The unit argument of
+`makePrevious()` gives no information about *T*. A later call
+such as `previous(42)` cannot supply the missing information.
+
+A constant initialized with `makeCountedIdentity()` needs no
+such annotation. Its inferred type is ∀*T*. *T* → *T*, so each
+call to the returned function can choose its own *T*.

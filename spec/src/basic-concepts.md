@@ -76,11 +76,23 @@ checking the program and performing the computations required by
 the language to prepare it for execution. *Runtime* covers the
 execution of the program.
 
-Evaluation can take place in either phase. The language rules
-determine the phase of each evaluation. An implementation may
-choose when to perform the computation as long as it preserves
-the specified behavior. For example, precomputing the sum `2 + 3`
-leaves the phase of the evaluation unchanged.
+By default, an expression is evaluated in the phase of its
+enclosing context. In a runtime context, the expression is
+evaluated at compile time if and only if the program explicitly
+requires it or the language rules require it.
+
+Knowing the argument of a call at compile time does not by itself
+determine the phase of the call. Suppose `calculate` increments
+a runtime counter. Each time execution reaches `calculate(42)`
+in a runtime context, the call increments the counter at runtime.
+Explicitly requiring this call to run at compile time is an error
+because the [counter's identity](#identity-and-state) belongs
+to runtime.
+
+An implementation may choose when to perform a computation as
+long as it preserves the specified behavior. For example,
+precomputing the sum `2 + 3` leaves the phase of the evaluation
+unchanged.
 
 Every value can exist in at least one of the two phases.
 
@@ -100,6 +112,35 @@ For example, suppose `t` is a type value. The pair `(42, t)` can exist
 only at compile time because its second component is a type value.
 Extracting `42` from the pair at compile time yields an integer
 that can be used at runtime.
+
+### Choosing a branch
+
+An operation that requires a compile-time-only operand must be
+evaluated at compile time. A value that can exist at runtime
+imposes no such requirement on later uses, even if the program
+computed it at compile time.
+
+A conditional expression selects a branch in the phase of its
+condition. The selected branch inherits the enclosing context
+of the conditional expression.
+
+For example, suppose a conditional expression occurs in a runtime
+context. Let `T` and `str` be [type values](#type-values).
+
+- If the condition directly compares `T` and `str` for equality,
+  the comparison selects the branch at compile time.
+- If a [constant](#constants) named `isString` holds the result
+  of that comparison, using `isString` as the condition selects
+  the branch at runtime by default. The constant holds a Boolean,
+  which can exist in both phases.
+- The same default applies when the condition is a Boolean
+  [compile-time parameter](types.md#compile-time-and-runtime-parameters)
+  named `debug`. Explicitly requiring compile-time evaluation of
+  the condition selects the branch at compile time.
+
+An implementation may eliminate a runtime branch whose outcome
+it knows, but this optimization cannot change which programs
+are valid.
 
 ## Identity and state
 
@@ -239,15 +280,45 @@ belongs to compile time, both the reference and the pair
 
 ## Functions
 
-A *function* is a value that describes a computation with zero or
-more *parameters*. A *call* supplies *arguments* for the parameters
-and performs the computation. If the call completes normally, it
-returns a value.
+A *function* is a value that describes a computation. A *call*
+supplies exactly one value, the *argument*, and performs the
+computation. If the call completes normally, it returns a value.
+
+A single expression can describe more than one call. For example,
+[specialization](types.md#compile-time-and-runtime-parameters)
+produces a function that the same expression can then call with
+a separate argument.
+
+If evaluating `e` yields a value *v*, the argument in `f(e)` is
+*v* itself. This holds regardless of how the function declares
+its *parameters*. A parameter can receive the whole argument
+or a component of it.
+
+For example, suppose `draw` takes a pair of integers and binds
+its components to the parameters `x` and `y`. If `p` holds
+`(3, 4)`, then `draw(3, 4)`, `draw((3, 4))` and `draw(p)` all
+supply the same pair. In each call, `x` receives `3` and `y`
+receives `4`.
+
+The argument in both `f()` and `f(())` is the [unit value](#types)
+`()`.
+
+Shakva has no variadic parameters. To accept tuples of
+different lengths, a function can use a [list type](types.md#list-types)
+or a [variadic tuple type](types.md#variadic-tuple-types) as its
+argument type.
+
+For example, suppose `sum` accepts exactly the lists of integers.
+The calls `sum()`, `sum((42,))` and `sum(3, 4)` supply lists of
+length zero, one and two, respectively. The call `sum(42)` is
+invalid because its argument is the integer `42`.
 
 All functions, including named functions, are *first-class values*.
 A function can be bound to a name, passed as an argument, returned
 from a call or stored in a composite value. Functions can be created
 at compile time or at runtime.
+
+### Function names
 
 A named function definition introduces the function's name as a
 constant bound directly to the function value.
@@ -256,6 +327,20 @@ For example, suppose the named function `square` returns the square
 of its argument and `apply(f, x)` calls `f` with `x` and returns
 the result. Then `apply(square, 3)` returns `9`. Assigning another
 function to `square` is invalid because `square` is a constant.
+
+Shakva does not overload function names. Each use of a function
+name [resolves](#scopes) to a single binding site independently
+of the argument type and the expected result type. If a call or
+specialization is invalid, type checking reports an error without
+trying another definition.
+
+For example, suppose an inner function named `load` accepts only
+strings and shadows an outer `load` that accepts integers. Where
+the inner definition is visible, `load(42)` is invalid.
+
+A single function value can have a
+[polymorphic contract](types.md#polymorphic-contracts) or satisfy
+an [intersection of function types](types.md#intersections-of-function-types).
 
 ## Static typing
 
