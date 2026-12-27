@@ -295,6 +295,41 @@ Suppose `t` is a type value and `r` is a reference to a runtime
 identity. No phase admits both `t` and `r`, so ({*t*}, …{*r*}) is
 identical to ({*t*},) even though {*r*} is nonempty.
 
+## Recursive structural types
+
+A path through nested scopes can be represented by `()` for the
+root or by a pair of a scope name and the path to its parent.
+Let *U* be the [unit type](basic-concepts.md#types). The type
+*Path* of these values satisfies
+
+*Path* = *U* ∪ (`str`, *Path*).
+
+For example, `("loop", ("main", ()))` belongs to *Path*.
+The pair `("loop", 42)` does not. Each path has finite depth,
+but the type imposes no upper bound on that depth. A nonempty
+path is a pair even when it contains more than two scope names.
+
+A finite system of equations can define *recursive structural types*.
+There is one equation per unknown type. Each right-hand side is
+a finite expression built from known types and the unknowns of
+the system using unions, record types (including tuples) and
+list types. These operations are covariant in each unknown. The usual
+[phase restrictions on records](#products-and-subtyping) apply
+at every level.
+
+The types defined by the system are its *least solution* under
+subtyping. Each type in this solution is a subtype of its
+counterpart in every other solution. Equivalently, start with
+⊥ for each unknown and apply all equations simultaneously at
+each step. A value belongs to a resulting type if and only if
+it belongs to that type at some finite step.
+
+For *Path*, the first step admits only `()`. Each further step
+adds paths with one more name. Without the root alternative,
+the equation *X* = (`str`, *X*) defines ⊥. The equation
+*Y* = L(*Y*) admits `()` at the first step because
+the [empty tuple belongs to every list type](#list-types).
+
 ## Storage types and phases
 
 Let *T* be the declared type of a variable and *P* the type of
@@ -790,6 +825,10 @@ For any argument *v*, take *T* to be {*v*}. The only possible
 result on normal completion is *v* itself. This reasoning requires
 no [type value](basic-concepts.md#type-values) representing {*v*}.
 
+Choosing types for the parameters of a polymorphic contract
+does not itself perform a call or require
+[specialization](#compile-time-and-runtime-parameters).
+
 ### Polymorphism and shared state
 
 A function can return another function with an inferred polymorphic
@@ -836,15 +875,12 @@ of ∀ determines which calls can use different choices of *T*.
 
 ### Local type inference
 
-Type inference for a definition uses information from the definition
-itself and its enclosing context. The inferred type, which may be
-polymorphic, must be determined without constraints from subsequent
-uses of the defined name outside the definition.
-
-Recursion alone does not require an explicit result type. A
-recursive function may omit its result type if type inference
-can determine it. The inferred contract must also hold for
-recursive calls.
+Type inference uses information from a definition and its enclosing
+context. It treats mutually dependent definitions as a single
+[inference group](#result-inference-for-recursive-functions).
+The inferred types, which may be polymorphic, must be determined
+without constraints from subsequent uses of the defined names
+outside the definition or group.
 
 An expression's *expected type* describes the values its context
 accepts. For a call to a polymorphic function, type inference can
@@ -865,3 +901,93 @@ such as `previous(42)` cannot supply the missing information.
 A constant initialized with `makeCountedIdentity()` needs no
 such annotation. Its inferred type is ∀*T*. *T* → *T*, so each
 call to the returned function can choose its own *T*.
+
+### Result inference for recursive functions
+
+Recursion alone does not require an explicit result type.
+For example, suppose two functions parse expressions.
+
+- `parseExpr` returns a result of static type `Sum` or the result
+  of calling `parseAtom`.
+- `parseAtom` returns a result of static type `Number` or, for
+  a parenthesized expression, the result of calling `parseExpr`
+  on the text inside the parentheses.
+
+Both functions have inferred result type `Number` ∪ `Sum`.
+The order of the definitions and the order in which the branches
+are checked do not affect the result.
+
+Two distinct definitions belong to the same *inference group*
+if and only if inferring the type of each depends directly or
+indirectly on the inferred type of the other. Using a function
+as a value can introduce such a dependency just as calling it
+can. An explicit annotation fixes the corresponding type and
+can break a cycle of dependencies.
+
+Apply the [rule for reachable results](#branches-and-function-contracts)
+to the functions in a group together. When the equations for
+the omitted result types have the form described in
+[Recursive structural types](#recursive-structural-types),
+inference chooses their least solution.
+
+For the parser, let *E* and *A* be the result types of `parseExpr`
+and `parseAtom`, respectively. The equations are
+
+- *E* = `Sum` ∪ *A*
+- *A* = `Number` ∪ *E*
+
+Both types must include `Number` and `Sum`. Choosing their union
+for both satisfies the equations. Adding `str` to both would also
+satisfy them, but would give callers a weaker guarantee.
+
+If the body of `forever` consists only of the call `forever()`,
+its result type *R* satisfies *R* = *R*. The least solution is ⊥.
+The same holds for two functions that only call each other and
+return the result.
+
+Suppose `scopePath` returns `()` for the root scope. For any
+other scope it returns a pair of the scope name, of static type
+`str`, and the result of calling `scopePath` on the parent.
+The inferred result type is *Path* as defined above. The
+definition needs no annotation even though no finite bound on
+the depth of the result is known.
+
+Each function body must satisfy its contract. Every recursive
+call must also satisfy the contract of the function it calls.
+For example, if `parseAtom` accepts only strings, passing
+it an integer from `parseExpr` is an error regardless of the
+solution to the result type equations.
+
+### Polymorphic recursion
+
+Suppose `countdown(x, n)` declares only the type of `n` as `int`.
+It returns `x` when `n` is nonpositive and returns
+`countdown(x, n - 1)` otherwise. The inferred contract is
+∀*T*. (*T*, `int`) → *T*. The recursive call uses the same *T*
+as the enclosing call.
+
+During inference of a function's contract, all uses of that function
+within its [inference group](#result-inference-for-recursive-functions)
+share the same unknown types. Only after inference for the group
+can these unknowns become parameters of an inferred
+[polymorphic contract](#polymorphic-contracts).
+
+If a recursive use requires an independent choice of types for
+the function's type parameters, the function must have an
+explicitly declared polymorphic contract. That contract is
+available when checking the function's own body. Each recursive
+use can then choose types independently. These rules also apply
+to mutually recursive functions.
+
+For example, suppose `printBracket` prints a tournament bracket.
+It takes a list of entries and a function that labels each entry.
+Let *U* be the [unit type](basic-concepts.md#types). Its declared
+contract is ∀*T*. (L(*T*), *T* → `str`) → *U*.
+
+To print the next round, `printBracket` groups entries into pairs
+and calls itself with the pairs and a new labeling function.
+The new function combines the labels of the two entries in a
+pair. Choosing (*T*, *T*) for the recursive call gives exactly
+the required argument type (L((*T*, *T*)), (*T*, *T*) → `str`).
+Passing the original labeling function instead is invalid because
+its contract only guarantees that it accepts entries of type *T*.
