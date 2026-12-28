@@ -844,6 +844,15 @@ chosen type nor [specialization](#compile-time-and-runtime-parameters).
 It performs no call, creates no state and preserves all
 [captured bindings](#function-values-and-phases).
 
+A type chosen for a type parameter can itself be polymorphic.
+For example, suppose `42` has static type `int`. By the contract of
+[`makePair`](#generalization), the type of `makePair(42)` is
+∀*B*. *B* → (`int`, *B*). In `identity(makePair(42))`, inference
+chooses this entire type for *T*. If `tag` names the result, the
+calls `tag("keyboard")` and `tag(true)` can choose *B* independently.
+Their result types are (`int`, `str`) and (`int`, `bool`),
+respectively.
+
 ### Polymorphism and shared state
 
 A function can return another function with an inferred polymorphic
@@ -1030,6 +1039,118 @@ A constant initialized with `makeCountedIdentity()` needs no
 such annotation. The returned function already has the contract
 ∀*T*. *T* → *T*. The constant retains this type, so each call
 can choose its own *T*.
+
+### Covering an argument type
+
+Suppose `duplicate(x)` returns `(x, x)` and has the contract
+∀*T*. *T* → (*T*, *T*). Let *X* be `int` ∪ `str` and suppose
+`x` has static type *X*.
+
+- With no expected result type, `duplicate(x)` has inferred type
+  (*X*, *X*). Choosing *X* for *T* suffices.
+- If the context requires (`int`, `int`) ∪ (`str`, `str`), the same
+  choice would also admit mixed pairs. Type checking can instead
+  use one instance for integers and another for strings. Together
+  they guarantee the required result.
+- If the context requires (`int`, `int`) alone, the call is invalid.
+  The argument may be a string.
+
+A constant declared with type (`int`, `int`) ∪ (`str`, `str`) can
+therefore be initialized with `duplicate(x)`. If the declaration
+omits the annotation and the constant has inferred type (*X*, *X*),
+a [later use](#local-type-inference) cannot change that type.
+
+For a call to a polymorphic function, inference uses a single
+[instance](#instantiation) whenever one satisfies the constraints
+of the call, including any expected result type. Inference does
+not split the argument type merely to obtain a narrower result.
+
+If no single instance suffices, inference may use several
+instances. Let *A* be the static argument type. A nonempty
+finite family of permitted instances *D*ᵢ → *R*ᵢ is a *finite
+cover* of *A* if *A* ⊆ ⋃ᵢ *D*ᵢ. Every possible argument must
+belong to at least one of the domains.
+
+A cover guarantees a result of type ⋃ᵢ *R*ᵢ on normal completion.
+If the call has expected type *E*, this union must be a subtype
+of *E*. If no cover satisfies the constraints, the call is
+invalid. Different covers can give the same result type.
+
+[Identical argument types](basic-concepts.md#types) admit the same
+covers however they are written. Type checking determines the
+instances statically. Evaluation still performs one call with
+one argument.
+
+Overlapping domains do not establish an
+[intersection of result guarantees](#instantiation-and-subtyping).
+For example, two instances of `makePrevious` both accept `()`.
+Covering this argument twice cannot give a single returned
+handler independent histories for integers and strings.
+A cover also cannot resolve an
+[unconstrained choice of history type](#local-type-inference).
+
+### Correlated components of an argument
+
+A call can require several instances even without an expected
+result type. Suppose [`apply(f, x)`](basic-concepts.md#function-names)
+has the declared contract
+
+∀*T*. (*T* → `int`, *T*) → `int`.
+
+Suppose `square` accepts only integers and `length` accepts only
+strings. Both return integers. Let `job` hold either `(square, 42)`
+or `(length, "hello")`, chosen at runtime. Its static type is
+
+(`int` → `int`, `int`) ∪ (`str` → `int`, `str`).
+
+The call `apply(job)` has type `int`. Choosing `int` for *T* covers
+the first alternative and choosing `str` covers the second. Every
+instance guarantees an integer. A single choice of *T* would
+have to include both integers and strings, requiring each
+function to accept both.
+
+Now suppose the function and its argument are chosen independently.
+The resulting pair has type
+
+((`int` → `int`) ∪ (`str` → `int`), `int` ∪ `str`).
+
+This type also admits `(square, "hello")`. No instance accepts
+that pair, so the call is invalid.
+
+### Distinctions used in inference
+
+In [`apply(job)`](#correlated-components-of-an-argument), replacing
+`42` with `43` in the pair `(square, 42)` preserves membership in
+the argument type. The same holds for any two integers and any
+fixed first component. Replacing `42` with `"hello"` does change
+membership for `square`. Inference can therefore distinguish
+integers from strings without separating individual integers.
+
+When inferring a [cover](#covering-an-argument-type), two values
+are *indistinguishable* for a type parameter if replacing one
+with the other at any one relevant position, holding the rest
+fixed, preserves whether each typing requirement is met. The
+function's contract, the static argument type and any expected
+result type determine these requirements before inference chooses
+instances.
+
+Indistinguishable values form an equivalence class. Inference
+may combine classes when choosing a type for the parameter,
+but it must keep each class together. An implementation need
+not enumerate the classes.
+
+For example, suppose `x` has static type `int`. Writing this type
+as {42} ∪ (`int` ∖ {42}) introduces no distinction for
+`duplicate(x)`. Without an expected type, the inferred result
+remains (`int`, `int`).
+
+Now let *S* be the [singleton type](#singleton-types) {42} and
+*N* be `int` ∖ *S*. Suppose the expected type of `duplicate(x)`
+is (*S*, *S*) ∪ (*N*, *N*). The pair `(42, 42)` belongs to this
+type, but `(43, 42)` does not. Replacing one integer in *N* with
+another preserves membership in either position. The two
+instances with *T* equal to *S* and *N* cover the argument type
+and guarantee the expected result.
 
 ### Inferring a parameter type from calls
 
