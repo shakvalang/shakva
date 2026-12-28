@@ -805,7 +805,7 @@ the definition invalid because the body would fail to satisfy
 
 A *polymorphic contract* uses type parameters to express guarantees
 that hold for every permitted choice of types. Type checking can
-infer such a contract without explicit type parameters.
+infer such a contract by [generalization](#generalization).
 
 For example, suppose `identity` returns its parameter unchanged
 and omits both the parameter type and the result type. The two
@@ -917,6 +917,88 @@ belongs to the function type described by an instance. In
 particular, a polymorphic contract does not in general denote
 the intersection of the function types of all its instances.
 
+### Generalization
+
+Suppose `makePair(first)` returns a function `pair` that takes
+`second` and returns `(first, second)`. Neither function has
+type annotations. If `first` has static type `int`, the same
+`pair` can return a pair of type (`int`, `str`) for a string
+argument and a pair of type (`int`, `bool`) for a Boolean argument.
+
+Let *A* and *B* stand for the unknown types of `first` and
+`second`. In the contract of `pair`, *A* comes from the captured
+binding of `first`. Each use of `pair` can choose *B* independently.
+The inferred contracts are
+
+- `pair` within `makePair` — ∀*B*. *B* → (*A*, *B*)
+- `makePair` — ∀*A*. *A* → (∀*B*. *B* → (*A*, *B*))
+
+*Generalization* turns unknown types in an inferred function
+contract into type parameters. It applies to named functions
+and anonymous functions (lambdas). It places a quantifier around
+the contract of the function being generalized. It cannot
+introduce a quantifier inside the type of a parameter merely
+because the body calls that parameter with different arguments.
+
+First apply the rules for
+[declared and inferred types](#declared-and-inferred-types)
+and solve the constraints for the whole
+[inference group](#result-inference-for-recursive-functions).
+For example, the unused parameter of `onClick` already has type
+⊤ at this point. In `identity`, the same unknown still occurs
+as both the argument and the result type.
+
+Generalize each remaining unknown at the innermost function
+definition where it occurs free in the contract and both
+conditions hold.
+
+- The choice can vary while the types of bindings in the
+  environment enclosing the group stay fixed. This includes the
+  [storage types](basic-concepts.md#storage-types-and-flow-types)
+  of existing identities, even when accessed through references
+  or other functions.
+- The bodies in the group satisfy their contracts for every
+  combination of choices allowed by the inferred constraints.
+
+An occurrence of a type variable is *free* if no quantifier in
+the contract binds it. In ∀*B*. *B* → (*A*, *B*), *A* is free
+and *B* is bound. The type of `first` fixes *A* for `pair`,
+but *A* remains free
+in the inferred result of `makePair`. Generalizing `makePair`
+binds *A* and leaves the quantifier for *B* in the result.
+
+### Generalization with shared state
+
+Suppose `makeTracker(initial)` initializes a variable `previous`
+with `initial` and returns a function `track`. Each call to
+`track(value, data)` saves `value` in `previous` and returns
+a pair of the old value and the current `data`.
+
+For example, let `track` be the result of `makeTracker(0)` for
+integers. The following calls occur in sequence. Assume that
+`"keyboard"` and `true` have static types `str` and `bool`,
+respectively.
+
+| Call | Result | Static result type |
+| --- | --- | --- |
+| `track(10, "keyboard")` | `(0, "keyboard")` | (`int`, `str`) |
+| `track(20, true)` | `(10, true)` | (`int`, `bool`) |
+
+For this example, let *T* be the common type of `initial`,
+`value` and `previous`. Let *D* be the type of `data`. The storage type
+of `previous` depends on *T* and stays fixed between calls to
+`track`. The choice of *D* is independent of that storage type.
+The inferred contract of `makeTracker` is
+
+∀*T*. *T* → (∀*D*. (*T*, *D*) → (*T*, *D*)).
+
+The same rule explains the [two factories](#polymorphism-and-shared-state).
+In `makePrevious`, the type of the saved argument must be fixed
+for the lifetime of the history, so the factory generalizes it.
+In `makeCountedIdentity`, the counter stores integers for every
+choice of argument type, so the returned function generalizes
+its own argument type.
+
 ### Local type inference
 
 Type inference uses information from a definition and its enclosing
@@ -939,12 +1021,15 @@ determines *T* as `int`. The same choice follows if a constant
 
 If the definition of `previous` omits the annotation and supplies
 no other constraint, it is invalid. The unit argument of
-`makePrevious()` gives no information about *T*. A later call
-such as `previous(42)` cannot supply the missing information.
+`makePrevious()` gives no information about *T*. Binding the
+result of a call to a constant cannot generalize an unresolved
+choice from that call. A later call such as `previous(42)`
+cannot supply the missing information.
 
 A constant initialized with `makeCountedIdentity()` needs no
-such annotation. Its inferred type is ∀*T*. *T* → *T*, so each
-call to the returned function can choose its own *T*.
+such annotation. The returned function already has the contract
+∀*T*. *T* → *T*. The constant retains this type, so each call
+can choose its own *T*.
 
 ### Result inference for recursive functions
 
@@ -1012,9 +1097,17 @@ as the enclosing call.
 
 During inference of a function's contract, all uses of that function
 within its [inference group](#result-inference-for-recursive-functions)
-share the same unknown types. Only after inference for the group
-can these unknowns become parameters of an inferred
-[polymorphic contract](#polymorphic-contracts).
+share the same unknown types. [Generalization](#generalization)
+applies only after inference for the whole group. For `countdown`,
+it binds *T* in the contract available outside the group.
+
+Suppose `left` and `right` have the same parameter declarations
+and base case as `countdown`. Each calls the other with `(x, n - 1)`.
+Within the group, each must accept the other's argument type
+for `x`, so the two types are identical. Outside the group, each
+function has the contract ∀*T*. (*T*, `int`) → *T*. A call to
+`left(42, 3)` and a separate call to `right("hello", 2)` can
+choose different types for *T*.
 
 If a recursive use requires an independent
 [instantiation](#instantiation), the function must have an
