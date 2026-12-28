@@ -1031,6 +1031,39 @@ such annotation. The returned function already has the contract
 ∀*T*. *T* → *T*. The constant retains this type, so each call
 can choose its own *T*.
 
+### Inferring a parameter type from calls
+
+Suppose `example(f)` returns `(f(42), f("hello"))` and omits
+both the parameter and result types. Assume that `42` and
+`"hello"` have static types `int` and `str`, respectively.
+
+If `convert` has static type
+(`int` → `str`) ∩ (`str` → `bool`), `example(convert)` has type
+(`str`, `bool`). If `square` accepts only integers,
+`example(square)` is invalid because the second call supplies
+a string.
+
+Let *F* be the unknown type of `f` and let *T* and *K* be the
+result types of the first and second calls. The same parameter
+must meet both requirements.
+
+- `f(42)` requires *F* ⊆ (`int` → *T*).
+- `f("hello")` requires *F* ⊆ (`str` → *K*).
+
+For fixed *T* and *K*, the greatest solution for *F* is the
+[intersection](#intersections-of-function-types) of the two
+function types. Each call determines one component of the
+result. [Generalization](#generalization) binds *T* and *K*
+in the contract of `example`, giving
+
+∀*T*, *K*. ((`int` → *T*) ∩ (`str` → *K*)) → (*T*, *K*).
+
+The two result types can be identical. Suppose the same function
+is available through a name `g` of static type
+(`int` ∪ `str`) → (`str` ∪ `bool`). Both calls remain valid.
+This type gives the same guarantee for both arguments, so
+`example(g)` has inferred type (`str` ∪ `bool`, `str` ∪ `bool`).
+
 ### Result inference for recursive functions
 
 Recursion alone does not require an explicit result type.
