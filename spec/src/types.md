@@ -825,15 +825,30 @@ For any argument *v*, take *T* to be {*v*}. The only possible
 result on normal completion is *v* itself. This reasoning requires
 no [type value](basic-concepts.md#type-values) representing {*v*}.
 
-Choosing types for the parameters of a polymorphic contract
-does not itself perform a call or require
-[specialization](#compile-time-and-runtime-parameters).
+### Instantiation
+
+In `identity(n)` above, choosing `int` for *T* gives the contract
+`int` → `int` for this use of `identity`. In `identity(s)`, choosing
+`str` gives `str` → `str`.
+
+*Instantiation* chooses permitted types for the type parameters
+of a polymorphic contract. It removes the corresponding quantifier
+and substitutes the chosen types for the occurrences it binds.
+The substitution preserves the meaning of free type parameters
+in the chosen types. The resulting contract is an *instance*
+for that use. The function value retains its polymorphic contract.
+
+Instantiation is a static operation. It requires neither a
+[type value](basic-concepts.md#type-values) representing the
+chosen type nor [specialization](#compile-time-and-runtime-parameters).
+It performs no call, creates no state and preserves all
+[captured bindings](#function-values-and-phases).
 
 ### Polymorphism and shared state
 
 A function can return another function with an inferred polymorphic
 contract even when calls to the returned function share mutable
-state. Choosing a type for a call preserves the
+state. Instantiation preserves the
 [identity](basic-concepts.md#identity-and-state) and
 [storage type](basic-concepts.md#storage-types-and-flow-types)
 of each shared variable.
@@ -873,6 +888,35 @@ of ∀ determines which calls can use different choices of *T*.
 | `makeCountedIdentity` | *U* → (∀*T*. *T* → *T*) | Calls to the same `f` |
 | `makePrevious` | ∀*T*. *U* → (*T* → *T*) | Separate calls to `makePrevious` |
 
+### Instantiation and subtyping
+
+Suppose `process(make)` calls `make()` once and binds the result
+to `handler`. It then uses `handler(42)` as an integer and
+`handler("hello")` as a string.
+
+With `makeCountedIdentity`, each call to the same `handler` can
+instantiate its contract independently. The calls return `42`
+and `"hello"`, respectively.
+
+With `makePrevious`, the choice of *T* applies to the factory
+call. Two factory calls can supply separate handlers, one for
+integers and one for strings. Passing `makePrevious` to `process`
+is invalid. The single handler would return `42` where `process`
+requires a string.
+
+Let *I* be `int` → `int`, *S* be `str` → `str` and *U* be the
+unit type. Instantiating the contract of `makePrevious` with
+`int` and `str` gives *U* → *I* and *U* → *S*, respectively.
+If `makePrevious` belonged to both types, the
+[intersection rule](#intersections-of-function-types) would
+guarantee that the result of a single call belongs to *I* ∩ *S*.
+The calls in `process` show why this guarantee would be false.
+
+Instantiation alone does not establish that the function value
+belongs to the function type described by an instance. In
+particular, a polymorphic contract does not in general denote
+the intersection of the function types of all its instances.
+
 ### Local type inference
 
 Type inference uses information from a definition and its enclosing
@@ -885,7 +929,7 @@ outside the definition or group.
 An expression's *expected type* describes the values its context
 accepts. For a call to a polymorphic function, type inference can
 use both the argument's static type and the call's expected type
-to choose types for the function's type parameters.
+to [instantiate](#instantiation) the function's contract.
 
 For example, suppose `register` expects a function of type
 `int` → `int`. In `register(makePrevious())`, this expected type
@@ -972,11 +1016,11 @@ share the same unknown types. Only after inference for the group
 can these unknowns become parameters of an inferred
 [polymorphic contract](#polymorphic-contracts).
 
-If a recursive use requires an independent choice of types for
-the function's type parameters, the function must have an
+If a recursive use requires an independent
+[instantiation](#instantiation), the function must have an
 explicitly declared polymorphic contract. That contract is
 available when checking the function's own body. Each recursive
-use can then choose types independently. These rules also apply
+use can then instantiate it independently. These rules also apply
 to mutually recursive functions.
 
 For example, suppose `printBracket` prints a tournament bracket.
