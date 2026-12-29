@@ -24,11 +24,24 @@ Distinct locations may hold the same value.
 
 ## References
 
-TBD
+A *reference* is a value that identifies a location, called its *target*.
+
+Multiple references may have the same target.
+
+Reading through a reference yields the value stored in its target.
 
 ## Names and bindings
 
-TBD
+A *name* is an identifier.
+
+A *binding* associates a name with a value or a location.
+This association remains fixed for the lifetime of the binding.
+
+A *constant* is a name bound directly to a value.
+
+A *variable* is a name bound to a location.
+Reading a variable yields the value stored in its location.
+Assigning to a variable replaces that value.
 
 ## Expressions and evaluation
 
