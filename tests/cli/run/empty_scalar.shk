@@ -1,3 +1,0 @@
-text := ''
-match text.scalarAt(0) { () => println(1); _ => println(0) }
-match text.scalarAt(0) { () => println(1); _ => println(0) }

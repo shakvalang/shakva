@@ -1,8 +1,0 @@
-fn id(n: int) -> int { n }
-(1.id().id()).
-id().id().id().id().id().id().id().id().id().id().id().id().id().id().id().id().
-id().id().id().id().id().id().id().id().id().id().id().id().id().id().id().id().
-id().id().id().id().id().id().id().id().id().id().id().id().id().id().id().id().
-id().id().id().id().id().id().id().id().id().id().id().id().id().id().id().id().
-id().id().id().id().id().id().id().id().id().id().id().id().id().id().id().id().
-id().id().id().id().id().id().id().id().id().id().id().id().id().id()

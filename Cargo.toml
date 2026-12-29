@@ -1,11 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["bootstrap"]
+members = ["compiler/*"]
 
 [workspace.dependencies]
 clap = { version = "4" }
 codespan-reporting = { version = "0.13" }
 indexmap = { version = "2" }
-tempfile = "3"
 thiserror = { version = "2" }
-unicode-ident = "1"

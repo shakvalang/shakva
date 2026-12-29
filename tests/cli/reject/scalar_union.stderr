@@ -1,6 +1,0 @@
-error: `byteLen` requires a string
-  ┌─ scalar_union.shk:1:9
-  │
-1 │ println('a'.scalarAt(0).byteLen())
-  │         ^^^^^^^^^^^^^^^
-

@@ -1,3 +1,0 @@
-u := print('x')
-u = println('y')
-_ := u

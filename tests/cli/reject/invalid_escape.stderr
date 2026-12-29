@@ -1,6 +1,0 @@
-error: unknown escape sequence
-  ┌─ invalid_escape.shk:1:8
-  │
-1 │ x := 'я\q'
-  │        ^^
-

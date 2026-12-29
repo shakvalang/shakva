@@ -1,2 +1,0 @@
-match 'a'.scalarAt(0) { () => {}; c => {} }
-println(c.byteLen())

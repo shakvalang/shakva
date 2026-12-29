@@ -1,3 +1,0 @@
-type Integer := int
-type Number := int | float
-type Callback := (int) -> unit

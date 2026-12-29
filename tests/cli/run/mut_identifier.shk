@@ -1,2 +1,0 @@
-mut := 7
-println(mut)

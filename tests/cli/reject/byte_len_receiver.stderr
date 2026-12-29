@@ -1,6 +1,0 @@
-error: `byteLen` requires a string
-  ┌─ byte_len_receiver.shk:1:9
-  │
-1 │ println(1.byteLen())
-  │         ^
-

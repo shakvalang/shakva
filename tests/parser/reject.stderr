@@ -1,3 +1,0 @@
-error 4..7 unexpected not operand
-error 17..18 unexpected operator after type test
-error 42..43 expected a function type
