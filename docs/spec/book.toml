@@ -2,3 +2,6 @@
 title = "The Shakva Specification"
 language = "en"
 src = "src"
+
+[output.html]
+mathjax-support = true
