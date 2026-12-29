@@ -2,17 +2,33 @@
 
 ## Values
 
-A *value* is the result of a computation.
-Values are immutable.
-
-Let \\(\mathcal{V}\\) denote the set of all values.
+A *value* is the result of a computation. Values are immutable.
 
 ## Types
 
-A *type* is a set of values. For every type \\(T\\), \\(T \subseteq \mathcal{V}\\).
+A *type* is a set of values.
 
 A value \\(v\\) *belongs to* a type \\(T\\) if \\(v \in T\\).
 A value may belong to more than one type.
+
+## Locations and state
+
+A *location* is an abstract storage cell. Locations and values are disjoint categories.
+
+The *state* of a program associates each location with at most one value at a time.
+Distinct locations may hold the same value.
+
+*Initialization* establishes the initial value of a location.
+
+*Assignment* replaces the value stored in a location. The identity of the location remains unchanged.
+
+## References
+
+TBD
+
+## Names and bindings
+
+TBD
 
 ## Expressions and evaluation
 
@@ -43,7 +59,6 @@ The value received by a parameter in a particular call is a dynamic property of 
 Shakva distinguishes two semantic phases:
 
 - *Compile time* is the phase in which the program is checked and computations required to prepare it for execution are performed.
-
 - *Runtime* is the phase in which the program is executed.
 
 Evaluation can take place in either phase.
