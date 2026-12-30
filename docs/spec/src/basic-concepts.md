@@ -52,6 +52,14 @@ An *expression* describes a computation.
 If evaluation completes normally, it produces a value.
 Evaluation can also transfer control elsewhere or continue indefinitely.
 
+## Statements and execution
+
+A *statement* describes an action.
+
+*Execution* is the process of performing the action described by a statement.
+
+An *expression statement* evaluates an expression and discards its resulting value.
+
 ## Side effects
 
 A *side effect* is an observable change to the state of the program or its environment caused by evaluation.

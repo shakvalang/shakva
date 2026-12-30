@@ -1,9 +1,10 @@
 # Summary
 
-- [Introduction](introduction.md)
-- [Notation](notation.md)
+[Introduction](introduction.md)
+[Notation](notation.md)
+
 - [Basic concepts](basic-concepts.md)
-- [Lexical structure]()
+- [Lexical structure](lexical-structure.md)
 - [Types]()
 - [Declarations]()
 - [Scope and name resolution]()
