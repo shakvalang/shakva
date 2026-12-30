@@ -13,3 +13,7 @@
 - [Compile-time evaluation]()
 - [Program structure]()
 - [Program execution]()
+
+---
+
+[Appendix A. Shakva grammar](shakva-grammar.md)

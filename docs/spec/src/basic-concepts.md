@@ -37,7 +37,7 @@ A *name* is an identifier.
 A *binding* associates a name with a value or a location.
 This association remains fixed for the lifetime of the binding.
 
-A *constant* is a name bound directly to a value.
+A *declaration* introduces zero or more names and establishes their bindings.
 
 A *variable* is a name bound to a location.
 Reading a variable yields the value stored in its location.

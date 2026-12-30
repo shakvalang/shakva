@@ -6,4 +6,5 @@ members = ["compiler/*"]
 clap = { version = "4" }
 codespan-reporting = { version = "0.13" }
 indexmap = { version = "2" }
+salsa = { version = "0.29" }
 thiserror = { version = "2" }
