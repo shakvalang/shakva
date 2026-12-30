@@ -9,7 +9,6 @@ Common code needs little ceremony.
 Explicit is better than implicit.
 Types are inferred when obvious and explicit when useful.
 Different syntax should express different intent.
-Expressions compose; statements remain straightforward.
 Syntax has predictable boundaries.
 Simple rules should explain complex programs.
 ```
