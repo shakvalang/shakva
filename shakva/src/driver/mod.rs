@@ -1,4 +1,7 @@
+mod repl;
 use clap::{Parser, Subcommand};
+
+use repl::run_repl;
 
 #[derive(Debug, Parser)]
 #[command(version, about, long_about = None)]
@@ -20,5 +23,3 @@ pub fn run(args: ShkArgs) {
         ShkCommand::Repl => run_repl(),
     }
 }
-
-fn run_repl() {}
