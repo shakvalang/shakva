@@ -1,0 +1,13 @@
+[package]
+name = "shakva"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+codespan-reporting = { version = "0.13" }
+indexmap = { version = "2" }
+rowan = { version = "0.17" }
+salsa = { version = "0.29" }
+thiserror = { version = "2" }
+ungrammar = { version = "1" }
