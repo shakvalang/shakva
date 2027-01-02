@@ -10,4 +10,7 @@ indexmap = { version = "2" }
 rowan = { version = "0.17" }
 salsa = { version = "0.29" }
 thiserror = { version = "2" }
-ungrammar = { version = "1" }
+ungrammar = { version = "1", optional = true }
+
+[features]
+dev-tools = ["dep:ungrammar"]

@@ -1,10 +1,11 @@
-pub fn run_with_db<R>(mut f: impl FnMut(&mut dyn ShkDb) -> R) -> R {
+pub fn run_with_db<R>(f: impl FnOnce(&mut dyn ShkDb) -> R) -> R {
     let mut db = ShkDbImpl {
         storage: salsa::Storage::new(None),
     };
     f(&mut db)
 }
 
+#[salsa::db]
 pub trait ShkDb: salsa::Database {}
 
 #[salsa::db]
@@ -15,4 +16,5 @@ struct ShkDbImpl {
 #[salsa::db]
 impl salsa::Database for ShkDbImpl {}
 
+#[salsa::db]
 impl ShkDb for ShkDbImpl {}

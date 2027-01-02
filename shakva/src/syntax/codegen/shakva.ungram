@@ -1,0 +1,46 @@
+ShakvaFile =
+    Item*
+
+Item =
+    Decl
+  | Stmt
+
+Stmt =
+    AssignStmt
+  | ExprStmt
+
+AssignStmt =
+    target: AssignTarget op: ('=' | '+=' | '-=' | '*=' | '/=' | '%=' | '**=') value: Expr ';'
+
+AssignTarget =
+    'ident' ( ('.' Field) | ('[' Expr ']') )*
+
+Field =
+    'ident'
+  | 'pos_access'
+
+ExprStmt =
+    Expr ';'
+
+Decl =
+    FnDecl
+  | VarDecl
+  | ModDecl
+
+Expr =
+    RefExpr
+  | LitExpr
+  | BinExpr
+
+RefExpr =
+    'ident'
+
+LitExpr =
+    'int'
+  | 'float'
+  | 'str'
+  | 'true'
+  | 'false'
+
+BinExpr =
+    lhs: Expr op: ('+' | '-') rhs: Expr

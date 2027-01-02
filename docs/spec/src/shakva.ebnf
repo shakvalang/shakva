@@ -12,7 +12,7 @@ assign_stmt   = assign_target assign_op expr ";" .
 
 assign_target = Ident { "." field | "[" expr "]" } .
 field         = Ident
-              | PositionalField . 
+              | PositionalAccess . 
 
 assign_op = "="
           | "+="
@@ -29,12 +29,12 @@ body      = { item } [ expr ] .
 
 (* ANCHOR: declarations *)
 decl = fn_decl
-     | binding_decl 
+     | var_decl 
      | mod_decl .
 
-fn_decl      = [ "pub" ] "fn" Ident "(" [ param_list ] ")" [ "->" type_expr ] block .
-binding_decl = [ "pub" ] pattern [ ":" type_expr ] ":=" expr ";" .
-mod_decl     = [ "pub" ] "mod" Ident "{" { item } "}" .
+fn_decl  = [ "pub" ] "fn" Ident "(" [ param_list ] ")" [ "->" type_expr ] block .
+var_decl = [ "pub" ] pattern [ ":" type_expr ] ":=" expr ";" .
+mod_decl = [ "pub" ] "mod" Ident "{" { item } "}" .
 
 param_list = param_decl { "," param_decl } [ "," ] .
 param_decl = pattern [ ":" type_expr ] .

@@ -10,12 +10,13 @@ pub(super) fn run_repl() {
         loop {
             print!("🌊>>> ");
             stdout().flush().unwrap();
+            buf.clear();
+
             let bytes_read = input.read_line(&mut buf).unwrap();
             if bytes_read == 0 {
                 break;
             }
             print!("{}", buf);
-            buf.clear();
         }
     });
 }
